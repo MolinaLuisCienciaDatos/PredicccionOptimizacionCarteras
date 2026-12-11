@@ -418,3 +418,14 @@ par_max <- pares[1, ]
    y X3 muestra un tramo (mayo–septiembre de 2023) con un comportamiento
    visualmente distinto. Son observaciones sobre una sola realización que
    estudiaremos en los apartados 2 y 3.
+
+
+# 2 Diagnóstico
+
+Ya hemos hecho las funciones. Ahora vamos a ver las predicciones cómo funcionan.
+```{r}
+# ajuste con las 258 primeras observaciones y validación con las 120 siguientes.
+source("entrega/eval_funcs.R")
+source("entrega/funciones_entrega.R")
+```
+
