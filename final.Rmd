@@ -449,3 +449,40 @@ for (inciso in names(optimizadores)) {
 print(getPredMetrics(ajuste, validacion, pred))
 ```
 
+
+# 3. Ejecución del lab
+
+## Comportamiento
+```{r}
+source("entrega/laboratorio.R", chdir = TRUE)
+
+graficar_configs(list(
+  actual        = config_actual,
+  `nivel 0.985` = cambiar(config_actual, "X4", media = "nivel_local", par_media = list(lambda = 0.985))
+), activo = "X4")
+
+# Para ampliar un tramo, usa dias:
+graficar_configs(list(actual = config_actual,
+                      `phi1 0.80` = cambiar(config_actual, "X3", par_media = list(lambda = 0.80))),
+                 activo = "X3", dias = 330:360)
+```
+
+## Inversión
+
+```{r}
+source("entrega/laboratorio.R", chdir = TRUE)
+
+sim <- simular_inversion(capital = 10)            # 1.000 € del día 259 al 378
+graficar_capital(sim)
+graficar_reparto(sim, "U")                          # o "MV", "Log", "Pesos iguales"
+
+# Otro periodo (ajuste con los días 1-138, inversión en 139-258)
+sim1 <- simular_inversion(capital = 1000, inicio = 139, fin = 258)
+graficar_capital(sim1)
+
+# Añadir una estrategia propia: cualquier función(mu, Sigma) que devuelva 5 pesos
+mis_estrategias <- c(estrategias_por_defecto,
+                     list(`Solo X2` = function(mu, Sigma) c(0, 1, 0, 0, 0)))
+graficar_capital(simular_inversion(1000, estrategias = mis_estrategias))
+```
+
