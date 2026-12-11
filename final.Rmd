@@ -476,13 +476,43 @@ sim <- simular_inversion(capital = 10)            # 1.000 € del día 259 al 37
 graficar_capital(sim)
 graficar_reparto(sim, "U")                          # o "MV", "Log", "Pesos iguales"
 
-# Otro periodo (ajuste con los días 1-138, inversión en 139-258)
-sim1 <- simular_inversion(capital = 1000, inicio = 139, fin = 258)
-graficar_capital(sim1)
-
 # Añadir una estrategia propia: cualquier función(mu, Sigma) que devuelva 5 pesos
 mis_estrategias <- c(estrategias_por_defecto,
                      list(`Solo X2` = function(mu, Sigma) c(0, 1, 0, 0, 0)))
 graficar_capital(simular_inversion(1000, estrategias = mis_estrategias))
+```
+## Compración
+
+```{r}
+source("entrega/laboratorio.R", chdir = TRUE)
+options(width = 120)   # para que las tablas no se partan en la consola
+
+# X5: modelos para la media
+comparar_entrega(list(
+  actual               = config_actual,
+  `nivel local 0.98`   = cambiar(config_actual, "X5", media = "nivel_local", par_media = list(lambda = 0.98)),
+  `VAR ponderado 0.99` = cambiar(config_actual, "X5", media = "var_ponderado", par_media = list(lambda = 0.99)),
+  `media historica`    = cambiar(config_actual, "X5", media = "historica")
+), activo = "X5")
+
+# X4: modelos para la varianza (y la media de nivel local)
+comparar_entrega(list(
+  `actual (suav 0.95)` = config_actual,
+  constante            = cambiar(config_actual, "X4", varianza = "constante", par_var = list()),
+  `suavizada 0.90`     = cambiar(config_actual, "X4", varianza = "suavizada", par_var = list(lambda = 0.90)),
+  GARCH                = cambiar(config_actual, "X4", varianza = "garch", par_var = list()),
+  `media nivel 0.985`  = cambiar(config_actual, "X4", media = "nivel_local", par_media = list(lambda = 0.985))
+), activo = "X4")
+
+# X3: velocidad de adaptación de phi1
+comparar_entrega(list(
+  `actual (phi1 0.93)` = config_actual,
+  `phi1 local 0.85`    = cambiar(config_actual, "X3", par_media = list(lambda = 0.85)),
+  `VAR fijo`           = cambiar(config_actual, "X3", media = "var", par_media = list())
+), activo = "X3")
+
+# Otro periodo:            comparar_entrega(..., inicio = 139, fin = 258)
+# Todos los activos:       quita el argumento activo
+# Guardar las tablas:      res <- comparar_entrega(...); res$estrategias; res$metricas
 ```
 

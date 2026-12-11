@@ -337,3 +337,49 @@ graficar_reparto <- function(sim, estrategia = "U") {
           axisnames = FALSE, xlab = "Día", main = paste0(estrategia, ": pesos de la cartera (%)"))
   axis(1, mp[marcas], rownames(w)[marcas])
 }
+
+
+# -----------------------------------------------------------------------------
+# 8. EVALUACIÓN COMO evaluar_entrega.R, PARA VARIAS CONFIGURACIONES
+# -----------------------------------------------------------------------------
+# Mismo esquema y mismas funciones que evaluar_entrega.R (eval_funcs.R):
+# ajuste = días 1..(inicio-1), validación = días inicio..fin. La única
+# diferencia es que getPred se sustituye por prediccion_flexible(config).
+source("eval_funcs.R")     # getPred_ts, getAlpha_ts, resumenEstrategia, getPredMetrics
+
+evaluar_entrega_config <- function(config, inicio = 259, fin = 378) {
+  ajuste     <- X[1:(inicio - 1), ]
+  validacion <- X[inicio:fin, ]
+  pred <- getPred_ts(ajuste, validacion,
+                     function(Xtr, Xte) prediccion_flexible(Xtr, Xte, config))
+  opt <- list(MV = getAlphaMV, LOG = getAlphaLog, RENT = getAlphaU)   # los tres incisos
+  estr <- t(sapply(opt, function(f) {
+    w <- getAlpha_ts(pred$mu_hat, pred$Sigma_hat, f)
+    resumenEstrategia(rowSums(w * validacion))
+  }))
+  colnames(estr) <- sub("\\..*", "", colnames(estr))   # "rendimiento_acumulado.378" -> "rendimiento_acumulado"
+  list(estrategias = estr, metricas = getPredMetrics(ajuste, validacion, pred))
+}
+
+# Imprime, para cada inciso y para cada activo, una fila por configuración.
+# activo = NULL muestra los cinco activos; p. ej. activo = "X4" solo ese.
+comparar_entrega <- function(configs, inicio = 259, fin = 378, activo = NULL) {
+  res <- lapply(configs, evaluar_entrega_config, inicio = inicio, fin = fin)
+  estr <- do.call(rbind, lapply(names(res), function(k)
+    data.frame(config = k, inciso = rownames(res[[k]]$estrategias),
+               res[[k]]$estrategias, row.names = NULL)))
+  met <- do.call(rbind, lapply(names(res), function(k)
+    data.frame(config = k, res[[k]]$metricas, row.names = NULL)))
+  
+  cat("\n==== Estrategias (resumenEstrategia), días", inicio, "-", fin, "====\n")
+  for (inc in unique(estr$inciso)) {
+    cat("\nInciso:", inc, "\n")
+    print(estr[estr$inciso == inc, -2], digits = 4, row.names = FALSE)
+  }
+  cat("\n==== Predicción (getPredMetrics), días", inicio, "-", fin, "====\n")
+  for (a in if (is.null(activo)) unique(met$activo) else activo) {
+    cat("\nActivo:", a, "\n")
+    print(met[met$activo == a, -2], digits = 4, row.names = FALSE)
+  }
+  invisible(list(estrategias = estr, metricas = met))
+}
