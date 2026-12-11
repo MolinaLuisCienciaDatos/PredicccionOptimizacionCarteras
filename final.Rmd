@@ -5,7 +5,6 @@ output: html_document
 
 ## Preparación y exploración de los datos
 
-
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(
   echo = TRUE,
@@ -20,18 +19,11 @@ options(scipen = 999)
 
 # 1. Preparar y explorar los datos
 
-Este apartado describe la calidad y la estructura de los rendimientos diarios de
-los cinco activos (`X1`--`X5`) de `stock_returns_train.csv` antes de estimar
-medias, covarianzas, predicciones y carteras.
+Este apartado describe la calidad y la estructura de los rendimientos diarios de los cinco activos (`X1`--`X5`) de `stock_returns_train.csv` antes de estimar medias, covarianzas, predicciones y carteras.
 
-Las series son **simuladas** y los rendimientos están expresados en fracción: por
-ejemplo, `0.01` representa un rendimiento del 1 %. El conjunto contiene 378
-observaciones. Se separan las 258 iniciales para ajuste y las 120 posteriores
-para validación. Toda la exploración que sirva para elegir métodos se hace solo
-con el periodo de ajuste.
+Las series son **simuladas** y los rendimientos están expresados en fracción: por ejemplo, `0.01` representa un rendimiento del 1 %. El conjunto contiene 378 observaciones. Se separan las 258 iniciales para ajuste y las 120 posteriores para validación. Toda la exploración que sirva para elegir métodos se hace solo con el periodo de ajuste.
 
-**Antes de calcular.** ¿Qué información temporal perderíamos si tratáramos las
-filas como una muestra sin orden? (Se responde en 1.7.)
+**Antes de calcular.** ¿Qué información temporal perderíamos si tratáramos las filas como una muestra sin orden? (Se responde en 1.7.)
 
 ## 1.1 Importar y comprobar
 
@@ -62,12 +54,9 @@ knitr::kable(
 )
 ```
 
-El periodo observado va desde **`r format(fecha_inicio, "%d-%m-%Y")`** hasta
-**`r format(fecha_fin, "%d-%m-%Y")`**, con **`r nrow(datos)`** observaciones y
-**`r length(activos)`** activos.
+El periodo observado va desde **`r format(fecha_inicio, "%d-%m-%Y")`** hasta **`r format(fecha_fin, "%d-%m-%Y")`**, con **`r nrow(datos)`** observaciones y **`r length(activos)`** activos.
 
-Se comprueban valores ausentes, duplicados, orden temporal, saltos entre fechas
-y día de la semana.
+Se comprueban valores ausentes, duplicados, orden temporal, saltos entre fechas y día de la semana.
 
 ```{r calidad-datos}
 saltos_fecha <- as.integer(diff(datos$fecha))
@@ -86,12 +75,7 @@ table(saltos_fecha)               # saltos entre fechas, en días naturales
 table(format(datos$fecha, "%u"))  # día de la semana: 1 = lunes, ..., 7 = domingo
 ```
 
-No hay valores ausentes: **`r sum(is.na(datos))`** en total. Tampoco hay fechas
-duplicadas (**`r sum(duplicated(datos$fecha))`**) y el identificador `periodo`
-es consecutivo. Todas las fechas caen de lunes a viernes y el salto máximo es de
-`r max(saltos_fecha)` días naturales. Como las series son simuladas, el
-calendario es solo una etiqueta: la unidad temporal del análisis es la sesión
-(`periodo`), con observaciones equiespaciadas.
+No hay valores ausentes: **`r sum(is.na(datos))`** en total. Tampoco hay fechas duplicadas (**`r sum(duplicated(datos$fecha))`**) y el identificador `periodo` es consecutivo. Todas las fechas caen de lunes a viernes y el salto máximo es de `r max(saltos_fecha)` días naturales. Como las series son simuladas, el calendario es solo una etiqueta: la unidad temporal del análisis es la sesión (`periodo`), con observaciones equiespaciadas.
 
 ## 1.2 Periodos de ajuste y validación
 
@@ -111,8 +95,7 @@ periodos <- do.call(rbind, lapply(levels(datos$bloque), function(bloque) {
 knitr::kable(periodos, caption = "Periodos de ajuste y validación")
 ```
 
-Las 120 observaciones de prueba no están disponibles. A partir de aquí todos los
-cálculos usan `ajuste` (`rend_aj`).
+Las 120 observaciones de prueba no están disponibles. A partir de aquí todos los cálculos usan `ajuste` (`rend_aj`).
 
 ## 1.3 Descripción del periodo de ajuste
 
@@ -154,9 +137,7 @@ knitr::kable(
 )
 ```
 
-La volatilidad se mide con la desviación estándar muestral del rendimiento
-diario. La asimetría y la curtosis en exceso son próximas a cero en los cinco
-activos: no hay indicios de colas más pesadas que las de una normal.
+La volatilidad se mide con la desviación estándar muestral del rendimiento diario. La asimetría y la curtosis en exceso son próximas a cero en los cinco activos: no hay indicios de colas más pesadas que las de una normal.
 
 ### Evolución temporal
 
@@ -181,13 +162,8 @@ mtext("Evolución temporal de los rendimientos, periodo de ajuste", outer = TRUE
 ```
 
 - No se aprecia tendencia: las cinco series oscilan alrededor de cero.
-- `X4` presenta oscilaciones mucho mayores que el resto, algo que conviene tener
-  en cuenta al estimar la matriz de covarianzas. Además, su dispersión local
-  parece menor al final del periodo que al principio; lo cuantificaremos con la
-  volatilidad móvil en el apartado 2.
-- `X3` tiene un tramo (aprox. de mayo a septiembre de 2023) en que la serie
-  alterna de signo casi cada sesión, frente a oscilaciones más lentas antes y
-  después. Lo comentamos en 1.8.
+- `X4` presenta oscilaciones mucho mayores que el resto, algo que conviene tener en cuenta al estimar la matriz de covarianzas. Además, su dispersión local parece menor al final del periodo que al principio; lo cuantificaremos con la volatilidad móvil en el apartado 2.
+- `X3` tiene un tramo (aprox. de mayo a septiembre de 2023) en que la serie alterna de signo casi cada sesión, frente a oscilaciones más lentas antes y después. Lo comentamos en 1.8.
 
 ### Distribuciones y valores extremos
 
@@ -234,13 +210,7 @@ colSums(abs(z_std) > 3)    # observaciones a más de 3 desviaciones típicas
 sesiones_repetidas <- as.integer(names(which(table(extremos$Periodo) > 1)))
 ```
 
-Los extremos no se eliminan: forman parte de las series simuladas y eliminarlos
-podría subestimar el riesgo. Hay muy pocas observaciones a más de 3
-desviaciones típicas, del orden de lo esperado bajo normalidad. Las sesiones
-`r paste(sesiones_repetidas, collapse = " y ")` aparecen entre los extremos de
-más de un activo, coherente con las correlaciones positivas entre activos de 1.5.
-Aun así, conviene revisarlas durante la modelización porque pueden influir mucho
-en medias y covarianzas muestrales.
+Los extremos no se eliminan: forman parte de las series simuladas y eliminarlos podría subestimar el riesgo. Hay muy pocas observaciones a más de 3 desviaciones típicas, del orden de lo esperado bajo normalidad. Las sesiones `r paste(sesiones_repetidas, collapse = " y ")` aparecen entre los extremos de más de un activo, coherente con las correlaciones positivas entre activos de 1.5. Aun así, conviene revisarlas durante la modelización porque pueden influir mucho en medias y covarianzas muestrales.
 
 ## 1.4 ¿Hay un patrón por día de la semana?
 
@@ -258,11 +228,7 @@ for (activo in activos) {
 sapply(activos, function(activo) oneway.test(rend_aj[[activo]] ~ dia)$p.value)  # ANOVA de Welch
 ```
 
-Las cajas son muy parecidas entre días y ningún ANOVA de Welch rechaza la
-igualdad de medias al 5 %. El valor p es orientativo: el contraste supone
-observaciones independientes, y en 1.7 veremos que no lo son. No proponemos
-componente estacional. Tampoco tiene sentido un esquema multiplicativo, porque
-los rendimientos toman valores negativos.
+Las cajas son muy parecidas entre días y ningún ANOVA de Welch rechaza la igualdad de medias al 5 %. El valor p es orientativo: el contraste supone observaciones independientes, y en 1.7 veremos que no lo son. No proponemos componente estacional. Tampoco tiene sentido un esquema multiplicativo, porque los rendimientos toman valores negativos.
 
 ## 1.5 Relación entre activos
 
@@ -298,9 +264,7 @@ for (i in seq_along(activos)) {
 box()
 ```
 
-La correlación mide co-movimiento lineal contemporáneo, pero no implica
-causalidad ni garantiza estabilidad fuera de la muestra. Para identificar los
-pares más relacionados en este conjunto se calcula:
+La correlación mide co-movimiento lineal contemporáneo, pero no implica causalidad ni garantiza estabilidad fuera de la muestra. Para identificar los pares más relacionados en este conjunto se calcula:
 
 ```{r pares-correlacion}
 indices_pares <- which(upper.tri(correlaciones), arr.ind = TRUE)
@@ -317,9 +281,7 @@ knitr::kable(pares_presentacion, caption = "Pares ordenados por correlación abs
 
 ## 1.6 Rendimiento acumulado
 
-El crecimiento acumulado se calcula como \(\prod_{t=1}^{T}(1+r_t)\). Esta
-figura es descriptiva: no representa una estrategia de cartera porque cada
-línea invierte el 100 % en un único activo.
+El crecimiento acumulado se calcula como $\prod_{t=1}^{T}(1+r_t)$. Esta figura es descriptiva: no representa una estrategia de cartera porque cada línea invierte el 100 % en un único activo.
 
 ```{r acumulado}
 colores <- c("#1B9E77", "#D95F02", "#7570B3", "#E7298A", "#66A61E")
@@ -336,14 +298,7 @@ riqueza_final <- riqueza[nrow(riqueza), ]
 round(riqueza_final, 3)
 ```
 
-Al final del periodo de ajuste, **`r names(which.max(riqueza_final))`**
-multiplica el capital por `r sprintf("%.2f", max(riqueza_final))` y
-**`r names(which.min(riqueza_final))`** termina en
-`r sprintf("%.2f", min(riqueza_final))`. Las curvas no crecen a ritmo constante:
-X3 sube hasta mayo, se mantiene casi plana durante el tramo en que alterna de
-signo y después cae, y X4 sube con fuerza hasta mayo y luego retrocede. Es
-decir, en esta realización la media en ventanas cortas no es la misma a lo largo
-del periodo; lo estudiaremos con medias móviles en el apartado 2.
+Al final del periodo de ajuste, **`r names(which.max(riqueza_final))`** multiplica el capital por `r sprintf("%.2f", max(riqueza_final))` y **`r names(which.min(riqueza_final))`** termina en `r sprintf("%.2f", min(riqueza_final))`. Las curvas no crecen a ritmo constante: X3 sube hasta mayo, se mantiene casi plana durante el tramo en que alterna de signo y después cae, y X4 sube con fuerza hasta mayo y luego retrocede. Es decir, en esta realización la media en ventanas cortas no es la misma a lo largo del periodo; lo estudiaremos con medias móviles en el apartado 2.
 
 ## 1.7 Respuesta: ¿qué perderíamos sin orden?
 
@@ -363,31 +318,15 @@ x2_permutada <- sample(rend_aj$X2)  # mismos valores, otro orden
 dispersion_retardo(x2_permutada, "X2 permutada", col = "grey50")
 ```
 
-Si permutamos las filas, el histograma y todos los estadísticos de 1.3 quedan
-idénticos. Lo que se pierde es la relación entre una sesión y la siguiente. En
-los datos ordenados, el rendimiento de hoy está correlacionado con el de ayer en
-los cinco activos (de forma muy marcada en X1 y X2). Al permutar X2, esa
-relación desaparece.
+Si permutamos las filas, el histograma y todos los estadísticos de 1.3 quedan idénticos. Lo que se pierde es la relación entre una sesión y la siguiente. En los datos ordenados, el rendimiento de hoy está correlacionado con el de ayer en los cinco activos (de forma muy marcada en X1 y X2). Al permutar X2, esa relación desaparece.
 
-Para el proyecto, esto significa que el rendimiento de mañana se puede predecir
-en parte con los de hoy y ayer. Una media histórica constante como μ̂ desperdicia
-esa información. La dependencia se estudiará formalmente con ACF y PACF en el
-apartado 3.
+Para el proyecto, esto significa que el rendimiento de mañana se puede predecir en parte con los de hoy y ayer. Una media histórica constante como μ̂ desperdicia esa información. La dependencia se estudiará formalmente con ACF y PACF en el apartado 3.
 
 ## 1.8 Una observación sobre X3
 
-En el gráfico de 1.3, X3 muestra entre mayo y septiembre de 2023 un tramo en que
-el rendimiento alterna de signo casi cada sesión, mientras que antes y después
-las oscilaciones son más lentas. En 1.6, su rendimiento acumulado se mantiene
-casi plano en ese tramo.
+En el gráfico de 1.3, X3 muestra entre mayo y septiembre de 2023 un tramo en que el rendimiento alterna de signo casi cada sesión, mientras que antes y después las oscilaciones son más lentas. En 1.6, su rendimiento acumulado se mantiene casi plano en ese tramo.
 
-Es una observación visual sobre una sola realización. No permite concluir que el
-proceso deje de ser estacionario: un proceso estacionario puede mostrar tramos
-con comportamiento local distinto, como ocurre con la varianza condicional en un
-GARCH. Sí sugiere comprobar si un modelo con coeficientes fijos describe bien
-X3. Lo estudiaremos en los apartados 2 y 3, en los cinco activos y con
-herramientas que no dependen de elegir cortes (estadísticos en ventana móvil y
-ACF).
+Es una observación visual sobre una sola realización. No permite concluir que el proceso deje de ser estacionario: un proceso estacionario puede mostrar tramos con comportamiento local distinto, como ocurre con la varianza condicional en un GARCH. Sí sugiere comprobar si un modelo con coeficientes fijos describe bien X3. Lo estudiaremos en los apartados 2 y 3, en los cinco activos y con herramientas que no dependen de elegir cortes (estadísticos en ventana móvil y ACF).
 
 ## 1.9 Resumen del apartado
 
@@ -398,34 +337,115 @@ activo_media_menor <- activos[which.min(estadisticos$Media)]
 par_max <- pares[1, ]
 ```
 
-1. La base está ordenada temporalmente, no contiene ausencias y respeta la
-   numeración consecutiva de los periodos.
-2. En el periodo de ajuste, **`r activo_mas_volatil`** es el activo con mayor
-   desviación estándar diaria, mientras que **`r activo_media_mayor`** tiene la
-   media muestral más alta y **`r activo_media_menor`** la más baja. Estas
-   diferencias son descriptivas y pueden ser sensibles a los valores extremos.
-3. Las correlaciones y covarianzas no son diagonales: el par más correlacionado
-   es **`r par_max$Activo_1`--`r par_max$Activo_2`**
-   (`r sprintf("%.2f", par_max$Correlacion)`). La diversificación depende de
-   estimar correctamente la dependencia conjunta, no solo la volatilidad
-   individual.
-4. No se aprecia tendencia ni patrón por día de la semana, y las distribuciones
-   marginales no muestran colas pesadas.
-5. Los rendimientos están correlacionados con los de la sesión anterior, de modo
-   que el pasado reciente contiene información para predecir el rendimiento de
-   la sesión siguiente y, por tanto, para construir μ̂.
-6. La dispersión local de X4 parece menor al final del periodo que al principio,
-   y X3 muestra un tramo (mayo–septiembre de 2023) con un comportamiento
-   visualmente distinto. Son observaciones sobre una sola realización que
-   estudiaremos en los apartados 2 y 3.
-
+1.  La base está ordenada temporalmente, no contiene ausencias y respeta la numeración consecutiva de los periodos.
+2.  En el periodo de ajuste, **`r activo_mas_volatil`** es el activo con mayor desviación estándar diaria, mientras que **`r activo_media_mayor`** tiene la media muestral más alta y **`r activo_media_menor`** la más baja. Estas diferencias son descriptivas y pueden ser sensibles a los valores extremos.
+3.  Las correlaciones y covarianzas no son diagonales: el par más correlacionado es **`r par_max$Activo_1`--`r par_max$Activo_2`** (`r sprintf("%.2f", par_max$Correlacion)`). La diversificación depende de estimar correctamente la dependencia conjunta, no solo la volatilidad individual.
+4.  No se aprecia tendencia ni patrón por día de la semana, y las distribuciones marginales no muestran colas pesadas.
+5.  Los rendimientos están correlacionados con los de la sesión anterior, de modo que el pasado reciente contiene información para predecir el rendimiento de la sesión siguiente y, por tanto, para construir μ̂.
+6.  La dispersión local de X4 parece menor al final del periodo que al principio, y X3 muestra un tramo (mayo–septiembre de 2023) con un comportamiento visualmente distinto. Son observaciones sobre una sola realización que estudiaremos en los apartados 2 y 3.
 
 # 2 Diagnóstico
 
 Ya hemos hecho las funciones. Ahora vamos a ver las predicciones cómo funcionan.
+
 ```{r}
+rm(list = ls()) #borramos mierda
 # ajuste con las 258 primeras observaciones y validación con las 120 siguientes.
 source("entrega/eval_funcs.R")
 source("entrega/funciones_entrega.R")
+
+```
+
+Cargamos datos originales
+
+```{r}
+#cargamos datos otra ve
+datos      <- read.csv("entrega/stock_returns_train.csv")
+activos    <- paste0("X", 1:5)
+ajuste     <- datos[1:258, activos]
+validacion <- datos[259:378, activos]
+pred       <- getPred_ts(ajuste, validacion, getPred)   # predicciones a un paso de los 120 días
+optimizadores <- list(MV = getAlphaMV, LOG = getAlphaLog, RENT = getAlphaU)
+```
+
+Vemos como van las predicciones
+
+```{r}
+Xv   <- as.matrix(validacion)
+dias <- 259:378
+col_act <- c("#1B9E77", "#D95F02", "#7570B3", "#E7298A", "#66A61E")
+
+# Predicción de la plantilla: media histórica (lo que hace funciones_dummy.R)
+pred_hist <- getPred_ts(ajuste, validacion, function(a, b) {
+  Y <- rbind(a, b); list(mu_hat = colMeans(Y), Sigma_hat = cov(Y)) })
+
+# Reducción del error cuadrático frente a la media del ajuste: 1 - (RMSE / RMSE_media)^2
+ref    <- matrix(colMeans(as.matrix(ajuste)), nrow(Xv), 5, byrow = TRUE)
+mejora <- 1 - colSums((Xv - pred$mu_hat)^2) / colSums((Xv - ref)^2)
+
+# ---- Gráfico A: 5 gráficos independientes ----
+
+for (j in 1:5) {
+  y_obs  <- 100 * Xv[, j]
+  y_pred <- 100 * pred$mu_hat[, j]
+  y_hist <- 100 * pred_hist$mu_hat[, j]
+
+  # Amplía el margen superior para que la leyenda quede limpia por encima de los datos
+  rango_y <- range(c(y_obs, y_pred, y_hist), na.rm = TRUE)
+  ylim_j  <- c(rango_y[1], rango_y[2] + 0.25 * diff(rango_y))
+
+  plot(
+    dias, y_obs,
+    type = "o", pch = 16, cex = 0.55,
+    col  = adjustcolor("grey50", alpha.f = 0.65),
+    ylim = ylim_j,
+    xlab = "Día",
+    ylab = "Rendimiento (%)",
+    main = sprintf("X%d: observado y previsto un día antes (reducción del error cuadrático: %.0f %%)",
+                   j, 100 * mejora[j])
+  )
+
+  abline(h = 0, col = "grey85")
+  lines(dias, y_hist, col = "grey25", lty = 2, lwd = 1.5)
+  lines(dias, y_pred, col = col_act[j], lwd = 2.0)
+
+  legend(
+    "top",
+    legend = c("observado", "nuestra predicción", "media histórica (plantilla)"),
+    col    = c(adjustcolor("grey50", alpha.f = 0.65), col_act[j], "grey25"),
+    lty    = c(1, 1, 2),
+    lwd    = c(1.2, 2.0, 1.5),
+    pch    = c(16, NA, NA),
+    pt.cex = 0.65,
+    bty    = "n",
+    cex    = 0.88,
+    horiz  = TRUE
+  )
+}
+
+
+# ---- Gráfico B: previsto frente a observado ----
+par(mfrow = c(2, 3), mar = c(3.8, 3.8, 2.2, 1), mgp = c(2.3, 0.6, 0))
+for (j in 1:5) {
+  lim <- 100 * range(Xv[, j], pred$mu_hat[, j])
+  plot(100 * pred$mu_hat[, j], 100 * Xv[, j], pch = 16, cex = 0.7,
+       col = adjustcolor(col_act[j], 0.7), xlim = lim, ylim = lim,
+       xlab = "Previsto (%)", ylab = "Observado (%)",
+       main = sprintf("X%d: correlación %.2f", j, cor(pred$mu_hat[, j], Xv[, j])))
+  abline(0, 1, lty = 2)                  # predicción perfecta
+  abline(h = 0, v = 0, col = "grey85")
+}
+plot.new()
+legend("center", c("un día de validación", "observado = previsto"),
+       pch = c(16, NA), lty = c(NA, 2), col = c("grey40", "black"), bty = "n")
+```
+ El gráfico de la dispersión debería de estar sobre la diagonal que maaAAaal
+```{r}
+for (inciso in names(optimizadores)) {
+  pesos <- getAlpha_ts(pred$mu_hat, pred$Sigma_hat, optimizadores[[inciso]])
+  cat("\nInciso:", inciso, "\n")
+  print(resumenEstrategia(rowSums(pesos * as.matrix(validacion))))
+}
+print(getPredMetrics(ajuste, validacion, pred))
 ```
 
