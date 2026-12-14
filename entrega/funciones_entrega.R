@@ -190,6 +190,10 @@ getAlphaLog <- function(mu, Sigma) {
 #    constantes salvo X4, cuya varianza se actualiza por suavizado
 #    exponencial de los residuos al cuadrado (lambda_X4).
 # Parámetros elegidos en validación (Paso 8).
+# X4 y X5: se probaron nivel local para la media, otras lambda, ventanas
+# móviles y GARCH para la varianza de X4; ninguno supera la regla A/B ni
+# mejora las carteras (ver informe, sección 3).
+
 
 # Regresores [1, Y_{t-1}, ..., Y_{t-p}] para t = p+1, ..., n
 matriz_retardos <- function(Y, p) {

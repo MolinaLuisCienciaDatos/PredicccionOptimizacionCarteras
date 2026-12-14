@@ -555,18 +555,78 @@ graficar_configs(configs, activo = "X5", dias = 259:378,
                  colores = c("black", hcl.colors(length(lambdas), "Dark 3")))
 ```
 
+
+## Probar con X4
+Vemos a ver si hay un lambda mejor
 ```{r}
-ganancia_acumulada <- function(configs, base = config_actual, dias = 139:378) {
-  nb <- nll_dia(evaluar_config(base, dias))
-  G  <- sapply(configs, function(cf) cumsum(nb - nll_dia(evaluar_config(cf, dias))))
-  matplot(dias, G, type = "l", lty = 1, lwd = 1.5, col = seq_len(ncol(G)),
-          xlab = "Día", ylab = "Σ (NLL actual − NLL nuevo)",
-          main = "Ganancia acumulada frente a la configuración actual (sube = gana el nuevo)")
-  abline(h = 0, lty = 2); abline(v = 258.5, col = "grey60")
-  legend("bottomleft", colnames(G), col = seq_len(ncol(G)), lty = 1, bty = "n", cex = 0.8)
-  invisible(G)
+lambdas_v <- c(0.85, 0.90, 0.93, 0.97)   # la actual es 0.95
+configs_v4 <- c(
+  list(actual = config_actual),
+  setNames(lapply(lambdas_v, function(l) cambiar(config_actual, "X4", par_var = list(lambda = l))),
+           paste0("var X4 suav ", lambdas_v)),
+  list(`var X4 ventana 20` = cambiar(config_actual, "X4", varianza = "ventana", par_var = list(k = 20)),
+       `var X4 ventana 40` = cambiar(config_actual, "X4", varianza = "ventana", par_var = list(k = 40)))
+)
+knitr::kable(comparar(configs_v4, activo = "X4"), digits = 4,
+             caption = "X4: modelos para la varianza (regla A/B)")
+ganancia_acumulada(configs_v4[-1])
+```
+### X4 y X5: nivel local común
+
+```{r x45-nivel-conjunto, fig.height=6}
+source("laboratorio.R", chdir = TRUE)
+
+# Aplica el mismo nivel local (lambda) a la constante de varios activos
+nivel_conjunto <- function(l, activos = c("X4", "X5")) {
+  cfg <- config_actual
+  for (a in activos) cfg <- cambiar(cfg, a, media = "nivel_local", par_media = list(lambda = l))
+  cfg
 }
 
-ganancia_acumulada(configs_45[-1])   # [-1] quita "actual", que es la base
+lambdas_45 <- c(0.95, 0.97, 0.98, 0.99)
+configs_45 <- c(list(actual = config_actual),
+                setNames(lapply(lambdas_45, nivel_conjunto),
+                         paste0("X4+X5 nivel ", lambdas_45)))
+
+knitr::kable(comparar(configs_45, activo = "X5"), digits = 4,
+             caption = "Nivel local común en X4 y X5 (regla A/B)")
+
+ganancia_acumulada(configs_45[-1])
 ```
 
+
+# Conclusión de todas las pruebecitas
+
+```{r cierre-x4-x5}
+source("laboratorio.R", chdir = TRUE)
+
+cfgs_final <- list(
+  actual             = config_actual,
+  `X5 nivel 0.98`    = cambiar(config_actual, "X5", media = "nivel_local", par_media = list(lambda = 0.98)),
+  `X4+X5 nivel 0.99` = nivel_conjunto(0.99),
+  `var X4 0.90`      = cambiar(config_actual, "X4", par_var = list(lambda = 0.90)),
+  `var X4 0.93`      = cambiar(config_actual, "X4", par_var = list(lambda = 0.93)),
+  `var X4 GARCH`     = cambiar(config_actual, "X4", varianza = "garch", par_var = list()))
+
+res_final <- comparar_entrega(cfgs_final)   # carteras MV, Log y U y métricas por activo
+
+# Contraste t de la ganancia diaria media de NLL frente a la configuración actual
+contraste_ganancia <- function(cf, base = config_actual, dias = 139:378) {
+  g <- nll_dia(evaluar_config(base, dias)) - nll_dia(evaluar_config(cf, dias))
+  t(sapply(list(A = dias <= 258, B = dias > 258), function(s) {
+    tt <- t.test(g[s]); c(media = mean(g[s]), t = unname(tt$statistic), p = tt$p.value) }))
+}
+knitr::kable(do.call(rbind, lapply(names(cfgs_final)[-1], function(k)
+  data.frame(config = k, mitad = c("A", "B"), contraste_ganancia(cfgs_final[[k]]), row.names = NULL))),
+  digits = 4, caption = "Ganancia diaria media de NLL frente a la configuración actual")
+```
+
+Los cambios que hemos visto son:
+
+- el nivel local para la media de X5 (λ entre 0.5 y 0.995);
+- un nivel local común para X4 y X5 (λ entre 0.95 y 0.99);
+- otros modelos para la varianza de X4: suavizado con λ entre 0.85 y 0.97, ventanas de 20 y 40 sesiones y GARCH(1,1).
+
+Ninguno mejora la NLL conjunta en las dos mitades (regla A/B). En las variantes más cercanas, la ganancia diaria media no se distingue de cero (p ≥ 0.11). La excepción es el nivel local de X5 solo, que empeora de forma significativa en B (p = 0.035). Ninguna variante supera a la configuración actual en el rendimiento acumulado de las tres carteras.
+
+El nivel local 0.98 en X5 sí mejora las métricas individuales de X5 (RMSE de 0.966 a 0.949 %). Pero empeora la NLL conjunta y las carteras, porque la caída de X5 en validación acompaña a la de X4 y la matriz de covarianzas ya la recoge. Mantenemos `getPred` sin cambios, que es el modelo más flexible.

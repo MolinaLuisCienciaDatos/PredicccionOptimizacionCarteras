@@ -257,6 +257,24 @@ graficar_configs <- function(configs, activo, dias = 259:378,
   invisible(pr)
 }
 
+# NLL normal multivariante de cada día evaluado (misma fórmula que evaluar_config)
+nll_dia <- function(r) sapply(seq_along(r$dias), function(i) {
+  S <- r$Sigma[, , i]; e <- X[r$dias[i], ] - r$mu[i, ]
+  0.5 * (5 * log(2 * pi) + as.numeric(determinant(S)$modulus) + sum(e * solve(S, e)))
+})
+
+# Ganancia acumulada de NLL de cada configuración frente a la base (sube = gana la nueva)
+ganancia_acumulada <- function(configs, base = config_actual, dias = 139:378) {
+  nb <- nll_dia(evaluar_config(base, dias))
+  G  <- sapply(configs, function(cf) cumsum(nb - nll_dia(evaluar_config(cf, dias))))
+  matplot(dias, G, type = "l", lty = 1, lwd = 1.5, col = seq_len(ncol(G)),
+          xlab = "Día", ylab = "Σ (NLL actual − NLL nuevo)",
+          main = "Ganancia acumulada frente a la configuración actual (sube = gana el nuevo)")
+  abline(h = 0, lty = 2); abline(v = 258.5, col = "grey60")
+  legend("bottomleft", colnames(G), col = seq_len(ncol(G)), lty = 1, bty = "n", cex = 0.8)
+  invisible(G)
+}
+
 
 # -----------------------------------------------------------------------------
 # 7. SIMULACIÓN DE UNA INVERSIÓN: capital inicial rebalanceado cada día
