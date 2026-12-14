@@ -630,3 +630,39 @@ Los cambios que hemos visto son:
 Ninguno mejora la NLL conjunta en las dos mitades (regla A/B). En las variantes más cercanas, la ganancia diaria media no se distingue de cero (p ≥ 0.11). La excepción es el nivel local de X5 solo, que empeora de forma significativa en B (p = 0.035). Ninguna variante supera a la configuración actual en el rendimiento acumulado de las tres carteras.
 
 El nivel local 0.98 en X5 sí mejora las métricas individuales de X5 (RMSE de 0.966 a 0.949 %). Pero empeora la NLL conjunta y las carteras, porque la caída de X5 en validación acompaña a la de X4 y la matriz de covarianzas ya la recoge. Mantenemos `getPred` sin cambios, que es el modelo más flexible.
+
+
+
+# FUERA DE TEMARIO (CLAUDEADA DEL SIGLO)
+
+El enunciado puntúa MV y Log con la utilidad media diaria evaluada en los momentos condicionales verdaderos del simulador [enunciado, p. 3], que no observamos. La aproximamos con el rendimiento realizado de la cartera, $m_t = w_t^\top r_t$, que cumple $E(m_t) = w_t^\top \mu_t$. Para la varianza usamos $v_t = m_t^2 - (w_t^\top \hat\mu_t)^2$, que aproxima $w_t^\top \Sigma_t w_t$ porque $E(m_t^2) = w_t^\top \Sigma_t w_t + (w_t^\top \mu_t)^2$:
+
+$$\tilde U_{MV,t} = m_t - 15\, v_t, \qquad \tilde U_{Log,t} = \log(1 + m_t) - 14.5\, \frac{v_t}{(1 + m_t)^2}.$$
+
+El 14.5 en lugar de 15 corrige, a segundo orden, el sesgo de $\log(1 + m_t)$ como estimador de $\log(1 + w_t^\top \mu_t)$. Cada candidato se evalúa con origen móvil en los días 139–378: el día $t$ se predice solo con los días $1, \dots, t-1$. Separamos dos mitades, A (139–258) y B (259–378), y lo comparamos con el modelo actual mediante diferencias pareadas día a día y un contraste t.
+
+```{r banco-setup}
+source("laboratorio2.R", chdir = TRUE)
+
+evals <- list(
+  actual    = banco_evaluar("actual",    pred_actual),
+  historica = banco_evaluar("historica", pred_historica)
+)
+
+# Comprobación: tiene que coincidir con evaluar_entrega.R (0.917619, 0.918465, 0.895178)
+knitr::kable(t(banco_rentabilidad(evals$actual)), digits = 7,
+             caption = "Rentabilidad acumulada del modelo actual, días 259-378")
+
+knitr::kable(banco_comparar(evals), digits = 7,
+             caption = "Modelo actual frente a la media histórica (d_* > 0: mejor que el actual)")
+
+
+```
+
+Por criterios de información, el VAR(1) gana por BIC y el VAR(2) por AIC. El contraste F de la primera fila indica que el retardo 2 solo importa en la ecuación de X3.
+
+Lo que se ve hasta ahora:
+
+-X3 tiene la estructura más clara. El coeficiente de X3 sobre su propio retardo, estimado en ventanas de 60 días, oscila por tramos: +0.61, +0.34, −0.51, −0.35, +0.50, +0.11, −0.58, −0.54, +0.05 en bloques de 40 días [R]. Eso no es un coeficiente que derive poco a poco, como supone vuestro φ₁ local. Parece un cambio de régimen: φ₁ salta entre un valor positivo y otro negativo, lo que también explica que la umbral y los cuadrados de los residuos salgan significativos.
+-X4 tiene varianza no constante. Lo confirman Ljung–Box sobre e² y el umbral. Falta ver si son regímenes o una evolución continua.
+-X1, X2 y X5 parecen lineales. Ninguna de las tres pruebas detecta nada en ellos.
