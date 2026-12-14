@@ -453,9 +453,6 @@ print(getPredMetrics(ajuste, validacion, pred))
 # 3. Ejecución del lab
 
 ## Comportamiento
-```{r}
-
-```
 
 ```{r}
 source("laboratorio.R")
@@ -518,5 +515,58 @@ comparar_entrega(list(
 # Otro periodo:            comparar_entrega(..., inicio = 139, fin = 258)
 # Todos los activos:       quita el argumento activo
 # Guardar las tablas:      res <- comparar_entrega(...); res$estrategias; res$metricas
+```
+### X5  adaptación del nivel local (REVISAR!!! PUESTO A HUEVO: LAMBDA=0.5)
+
+**Aviso: No entiendo por qué si visualmente en las gráficas con lambda bajo se ajusta mejor, algunos parámetros dan peor como la NLL (siempre sube), pero reducimos el sesgo a casi 0**
+
+
+En validación, la predicción de X5 tiene un sesgo negativo (t = −2.94) y la constante fija del VAR(1) no sigue el cambio de nivel. Probamos con varios λ donde un λ pequeño se adapta más deprisa.
+
+```{r}
+source("laboratorio.R", chdir = TRUE)
+
+lambdas <- c(0.5,0.6, 0.7,0.8, 0.9, 0.95)
+configs <- c(
+  list(actual = config_actual),
+  setNames(lapply(lambdas, function(l)
+             cambiar(config_actual, "X5", media = "nivel_local",
+                     par_media = list(lambda = l))),
+           paste0("nivel ", lambdas))
+)
+tab_x5 <- comparar(configs, activo = "X5")
+knitr::kable(tab_x5, digits = 4,
+             caption = "X5: nivel local frente a la configuración actual (regla A/B)")
+```
+
+
+
+```{r, fig.height=7}
+dias_graf <- 139:378   # mitades A (139-258) y B (259-378); para ver solo B, usa 259:378
+for (nombre in names(configs)[-1]) {
+  graficar_configs(configs[c("actual", nombre)], activo = "X5", dias = dias_graf)
+}
+```
+
+Todas las λ en un mismo gráfico, solo en la validación:
+
+```{r x5-graficos-todas, fig.height=7}
+graficar_configs(configs, activo = "X5", dias = 259:378,
+                 colores = c("black", hcl.colors(length(lambdas), "Dark 3")))
+```
+
+```{r}
+ganancia_acumulada <- function(configs, base = config_actual, dias = 139:378) {
+  nb <- nll_dia(evaluar_config(base, dias))
+  G  <- sapply(configs, function(cf) cumsum(nb - nll_dia(evaluar_config(cf, dias))))
+  matplot(dias, G, type = "l", lty = 1, lwd = 1.5, col = seq_len(ncol(G)),
+          xlab = "Día", ylab = "Σ (NLL actual − NLL nuevo)",
+          main = "Ganancia acumulada frente a la configuración actual (sube = gana el nuevo)")
+  abline(h = 0, lty = 2); abline(v = 258.5, col = "grey60")
+  legend("bottomleft", colnames(G), col = seq_len(ncol(G)), lty = 1, bty = "n", cex = 0.8)
+  invisible(G)
+}
+
+ganancia_acumulada(configs_45[-1])   # [-1] quita "actual", que es la base
 ```
 
