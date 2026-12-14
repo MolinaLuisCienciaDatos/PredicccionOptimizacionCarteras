@@ -454,7 +454,11 @@ print(getPredMetrics(ajuste, validacion, pred))
 
 ## Comportamiento
 ```{r}
-source("entrega/laboratorio.R", chdir = TRUE)
+
+```
+
+```{r}
+source("laboratorio.R")
 
 graficar_configs(list(
   actual        = config_actual,
@@ -470,7 +474,7 @@ graficar_configs(list(actual = config_actual,
 ## Inversión
 
 ```{r}
-source("entrega/laboratorio.R", chdir = TRUE)
+source("laboratorio.R", chdir = TRUE)
 
 sim <- simular_inversion(capital = 10)            # 1.000 € del día 259 al 378
 graficar_capital(sim)
@@ -484,7 +488,7 @@ graficar_capital(simular_inversion(1000, estrategias = mis_estrategias))
 ## Compración
 
 ```{r}
-source("entrega/laboratorio.R", chdir = TRUE)
+source("laboratorio.R", chdir = TRUE)
 options(width = 120)   # para que las tablas no se partan en la consola
 
 # X5: modelos para la media

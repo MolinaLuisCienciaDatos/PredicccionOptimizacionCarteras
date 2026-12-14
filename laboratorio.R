@@ -12,7 +12,7 @@
 # las DOS mitades.
 # =============================================================================
 
-source("funciones_entrega.R")     # reutiliza ajustar_VAR, ajustar_X3_local, suavizar_varianza
+source("entrega/funciones_entrega.R")     # reutiliza ajustar_VAR, ajustar_X3_local, suavizar_varianza
 datos <- read.csv("stock_returns_train.csv")
 X <- as.matrix(datos[, paste0("X", 1:5)])
 
@@ -345,7 +345,7 @@ graficar_reparto <- function(sim, estrategia = "U") {
 # Mismo esquema y mismas funciones que evaluar_entrega.R (eval_funcs.R):
 # ajuste = días 1..(inicio-1), validación = días inicio..fin. La única
 # diferencia es que getPred se sustituye por prediccion_flexible(config).
-source("eval_funcs.R")     # getPred_ts, getAlpha_ts, resumenEstrategia, getPredMetrics
+source("entrega/eval_funcs.R")     # getPred_ts, getAlpha_ts, resumenEstrategia, getPredMetrics
 
 evaluar_entrega_config <- function(config, inicio = 259, fin = 378) {
   ajuste     <- X[1:(inicio - 1), ]
