@@ -666,3 +666,73 @@ Lo que se ve hasta ahora:
 -X3 tiene la estructura más clara. El coeficiente de X3 sobre su propio retardo, estimado en ventanas de 60 días, oscila por tramos: +0.61, +0.34, −0.51, −0.35, +0.50, +0.11, −0.58, −0.54, +0.05 en bloques de 40 días [R]. Eso no es un coeficiente que derive poco a poco, como supone vuestro φ₁ local. Parece un cambio de régimen: φ₁ salta entre un valor positivo y otro negativo, lo que también explica que la umbral y los cuadrados de los residuos salgan significativos.
 -X4 tiene varianza no constante. Lo confirman Ljung–Box sobre e² y el umbral. Falta ver si son regímenes o una evolución continua.
 -X1, X2 y X5 parecen lineales. Ninguna de las tres pruebas detecta nada en ellos.
+
+
+### hacemos bootstrap
+TARDA MUUUCHO (<10min) 
+
+```{r}
+source("laboratorio2.R", chdir = TRUE)
+xy <- var1_xy(X)
+E  <- xy$Yt - xy$Z %*% solve(crossprod(xy$Z), crossprod(xy$Z, xy$Yt))
+
+knitr::kable(var_orden(X), digits = 1, caption = "Orden del VAR: AIC y BIC")
+knitr::kable(var_F_retardo2(X), digits = 4, col.names = paste0("X", 1:5),
+             caption = "F de añadir el retardo 2 a cada ecuación")
+
+fich <- "cache_banco/diagnostico.rds"
+if (file.exists(fich)) diag <- readRDS(fich) else {
+  diag <- list(
+    tar = t(sapply(1:5, function(j) tar_test(X, j, B = 199, semilla = j))),
+    ms  = list(
+      `X3 const+phi1` = ms_test(X, 3, B = 49, semilla = 1, cambia = c(TRUE, F, F, TRUE, F, F), var_cambia = FALSE),
+      `X4 varianza`   = ms_test(X, 4, B = 49, semilla = 2, cambia = rep(FALSE, 6), var_cambia = TRUE),
+      `X5 constante`  = ms_test(X, 5, B = 49, semilla = 3, cambia = c(TRUE, rep(FALSE, 5)), var_cambia = FALSE)))
+  saveRDS(diag, fich)
+}
+rownames(diag$tar) <- paste0("X", 1:5)
+knitr::kable(diag$tar, digits = 3, caption = "Umbral (TAR): sup-F y valor p por bootstrap")
+knitr::kable(t(sapply(diag$ms, function(m) c(LR = m$LR, p = m$p))), digits = 3,
+             caption = "Cambio de régimen de Markov frente a modelo lineal (bootstrap)")
+```
+
+**CLAUDE ENCUENTRA QUE PARA X3 ES MEJOR USAR COSAS DE MARKOV:**
+
+```{r}
+source("laboratorio2.R", chdir = TRUE)
+evals_x3 <- list(
+  actual              = banco_evaluar("actual",     pred_actual),
+  `X3 Markov+lag2`    = banco_evaluar("x3_ms",      pred_x3_ms),
+  `X3 Markov`         = banco_evaluar("x3_ms1",     pred_x3_ms1),
+  `X3 Markov+cal`     = banco_evaluar("x3_ms1_cal", pred_x3_ms1_cal))
+tab_x3 <- banco_comparar(evals_x3)
+cols_p <- grep("^p_", names(tab_x3))
+tab_x3[cols_p] <- lapply(tab_x3[cols_p], function(p) ifelse(is.na(p), "", format.pval(p, digits = 2, eps = 1e-4)))
+knitr::kable(tab_x3, digits = 4, caption = "Candidatos para X3 frente al modelo actual")
+knitr::kable(do.call(rbind, lapply(names(evals_x3), function(k) cbind(config = k, banco_activo(evals_x3[[k]], 3)))),
+             digits = 4, caption = "Predicción de X3 por mitades")
+```
+
+PERO PARA X4 Y X5 NO ENCUENTRA NADA MEJOR (también tarda bastante... 5-10 minutos)
+
+```{r}
+source("laboratorio2.R", chdir = TRUE)
+evals_45 <- list(
+  base                   = banco_evaluar("x3_ms1_cal",    pred_x3_ms1_cal),
+  `X4 var Markov`        = banco_evaluar("g_var4_ms",     function(Y) pred_general(Y, var4 = "ms")),
+  `X4 var GARCH`         = banco_evaluar("g_var4_garch",  function(Y) pred_general(Y, var4 = "garch")),
+  `X4 var constante`     = banco_evaluar("g_var4_const",  function(Y) pred_general(Y, var4 = "const")),
+  `X4 var lambda MV`     = banco_evaluar("g_var4_ewmaml", function(Y) pred_general(Y, var4 = "ewma_ml")),
+  `X5 const Markov`      = banco_evaluar("g_m5_msc",      function(Y) pred_general(Y, media5 = "ms_const")),
+  `X5 const+phi5 Markov` = banco_evaluar("g_m5_mscp",     function(Y) pred_general(Y, media5 = "ms_const_phi")),
+  `X5 retardo 2`         = banco_evaluar("g_m5_lag2",     function(Y) pred_general(Y, media5 = "lag2")),
+  `corr. Ledoit-Wolf`    = banco_evaluar("g_corr_lw",     function(Y) pred_general(Y, corr = "lw")),
+  `corr. EWMA`           = banco_evaluar("g_corr_ewma",   function(Y) pred_general(Y, corr = "ewma")))
+tab_45 <- banco_comparar(evals_45, base = "base")
+cols_p <- grep("^p_", names(tab_45))
+tab_45[cols_p] <- lapply(tab_45[cols_p], function(p) ifelse(is.na(p), "", format.pval(p, digits = 2, eps = 1e-4)))
+knitr::kable(tab_45, digits = 4, caption = "X4, X5 y correlación: candidatos frente a la base con X3 Markov + calendario")
+```
+
+
+
