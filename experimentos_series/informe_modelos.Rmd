@@ -1,0 +1,345 @@
+---
+title: "Informe automatizado: modelos de predicción y carteras"
+author: "Proyecto de Estadística y Optimización"
+lang: es
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+    df_print: paged
+    self_contained: true
+params:
+  fecha_informe: null
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center",
+  fig.width = 9,
+  fig.height = 5.2,
+  dpi = 120
+)
+options(scipen = 999)
+
+knitr::opts_knit$set(root.dir = normalizePath(getwd(), winslash = "/"))
+
+if (!exists("evaluaciones", inherits = TRUE)) {
+  source("entrega/eval_funcs.R")
+  source("entrega/funciones_entrega.R")
+  source("experimentos_series/evaluacion.R")
+  source("experimentos_series/evaluacion_carteras.R")
+  source("experimentos_series/predictores_hibridos.R")
+  datos <- read.csv("stock_returns_train.csv", check.names = FALSE)
+  activos <- paste0("X", 1:5)
+  train <- datos[1:258, activos, drop = FALSE]
+  test <- datos[259:378, activos, drop = FALSE]
+  source("experimentos_series/evalua_resumen.R")
+}
+
+# Configuración del informe: modifica solo candidato_a y candidato_b.
+# Etiquetas admitidas: VAR_1, VAR_2, AR_independiente_1,
+# AR_independiente_2 y VAR_1_AR2_X3. El modelo actual se muestra de referencia.
+candidato_a <- "VAR_1_AR2_X3"
+candidato_b <- "AR_independiente_2"
+descripcion_a <- "VAR(1) con AR(2) en X3"
+descripcion_b <- "AR(2) independientes"
+stopifnot(candidato_a %in% setdiff(names(evaluaciones), "actual"),
+          candidato_b %in% setdiff(names(evaluaciones), "actual"),
+          candidato_a != candidato_b)
+
+nombres_modelos <- c("actual", candidato_a, candidato_b)
+etiquetas_candidatos <- c(actual = "Actual (referencia)",
+                          setNames(c(descripcion_a, descripcion_b), c(candidato_a, candidato_b)))
+etiquetas_modelo <- c(actual = "Actual", VAR_1 = "VAR(1)", VAR_2 = "VAR(2)",
+                      AR_independiente_1 = "AR(1) independ.",
+                      AR_independiente_2 = "AR(2) independ.",
+                      VAR_1_AR2_X3 = "VAR(1)+AR(2) X3")
+colores_modelos <- c(
+  actual = "#1F2937", VAR_1 = "#2563EB", VAR_2 = "#7C3AED",
+  AR_independiente_1 = "#059669", AR_independiente_2 = "#D97706",
+  VAR_1_AR2_X3 = "#DC2626"
+)
+activos <- paste0("X", 1:5)
+retornos_long <- retornos_diarios_carteras
+retornos_long$fecha <- as.Date(retornos_long$fecha)
+retornos_long$riqueza <- ave(
+  retornos_long$retorno_diario,
+  interaction(retornos_long$modelo, retornos_long$cartera, drop = TRUE),
+  FUN = function(r) cumprod(1 + r)
+)
+pesos_walk_forward$fecha <- as.Date(pesos_walk_forward$fecha)
+fechas_validacion <- as.Date(unique(predicciones_walk_forward$fecha[predicciones_walk_forward$modelo == "actual"]))
+metricas_hibrido <- metricas_por_activo[metricas_por_activo$modelo == "VAR_1_AR2_X3", ]
+metricas_actual <- metricas_por_activo[metricas_por_activo$modelo == "actual", ]
+rmse_x3_hibrido <- metricas_hibrido$RMSE[metricas_hibrido$activo == "X3"]
+rmse_x3_actual <- metricas_actual$RMSE[metricas_actual$activo == "X3"]
+```
+
+# Resumen ejecutivo
+
+Este informe compara `r descripcion_a` con `r descripcion_b` en un esquema walk-forward; el predictor actual se conserva como referencia visual, no como tercer candidato. En cada fecha se predice antes de observar su retorno y, después, esa observación se añade al historial. Se usan 258 observaciones iniciales y las 120 siguientes para validación; no es la prueba final.
+
+En el bloque de configuración cambia `candidato_a`, `candidato_b`, `descripcion_a` y `descripcion_b` para elegir otra pareja; no hace falta editar los gráficos ni el cálculo de métricas.
+
+```{r rmse-candidatos, fig.height=6}
+modelos_graficados <- unique(c("actual", candidato_a, candidato_b))
+par(mfrow = c(1, 2), mar = c(8, 4, 3, 1))
+metricas_comparacion <- resumen_modelos[match(modelos_graficados, resumen_modelos$modelo), ]
+barplot(metricas_comparacion$RMSE_medio,
+        names.arg = etiquetas_modelo[metricas_comparacion$modelo],
+        las = 2, col = colores_modelos[metricas_comparacion$modelo],
+        ylab = "RMSE medio (fracción)", main = "RMSE medio por modelo",
+        cex.names = 0.72)
+barplot(metricas_comparacion$NLL_multivariante_media,
+        names.arg = etiquetas_modelo[metricas_comparacion$modelo],
+        las = 2, col = colores_modelos[metricas_comparacion$modelo],
+        ylab = "NLL multivariante media", main = "Calidad predictiva conjunta",
+        cex.names = 0.72)
+```
+
+# Predicciones
+
+Las trayectorias muestran el valor observado y las predicciones de los seis modelos en las mismas fechas.
+
+```{r prediccion-dos-modelos, fig.height=8}
+par(mfrow = c(3, 2), mar = c(3.2, 4, 2.5, 1))
+for (activo in activos) {
+  modelos_grafico <- unique(c("actual", candidato_a, candidato_b))
+  z <- predicciones_walk_forward[predicciones_walk_forward$activo == activo &
+                                   predicciones_walk_forward$modelo %in% modelos_grafico, ]
+  z$fecha <- as.Date(z$fecha)
+  obs <- z$observado[z$modelo == "actual"]
+  yr <- range(c(obs, z$predicho), finite = TRUE)
+  plot(z$fecha[z$modelo == "actual"], obs, type = "l", col = "grey30", lwd = 1.2,
+       ylim = yr, xlab = "Fecha", ylab = "Rendimiento", main = activo)
+  for (nombre in modelos_grafico) {
+    zn <- z[z$modelo == nombre, ]
+    lines(zn$fecha, zn$predicho, col = colores_modelos[nombre], lwd = 1.6)
+  }
+}
+plot.new()
+legend("center", legend = c("Observado", etiquetas_candidatos[modelos_grafico]),
+       col = c("grey30", colores_modelos[modelos_grafico]),
+       lty = 1, lwd = 1.6, bty = "n", cex = 0.85)
+```
+
+```{r trayectorias-prediccion, fig.height=10}
+modelos_trayectoria <- unique(c("actual", candidato_a, candidato_b))
+par(mfrow = c(3, 2), mar = c(3.2, 4, 2.5, 1), oma = c(0, 0, 2, 0))
+for (activo in activos) {
+  datos_activo <- predicciones_walk_forward[predicciones_walk_forward$activo == activo &
+                                              predicciones_walk_forward$modelo %in% modelos_trayectoria, ]
+  datos_activo$fecha <- as.Date(datos_activo$fecha)
+  obs <- datos_activo$observado[datos_activo$modelo == "actual"]
+  rango <- range(c(obs, datos_activo$predicho), finite = TRUE)
+  plot(datos_activo$fecha[datos_activo$modelo == "actual"], obs,
+       type = "l", col = "grey35", lwd = 1.3,
+       ylim = rango, xlab = "Fecha", ylab = "Rendimiento", main = activo)
+  abline(h = 0, col = "grey80", lty = 2)
+  for (nombre in modelos_trayectoria) {
+    z <- datos_activo[datos_activo$modelo == nombre, ]
+    lines(z$fecha, z$predicho,
+          col = colores_modelos[nombre], lwd = if (nombre == "actual") 2 else 1)
+  }
+}
+plot.new()
+legend("center", legend = c("Observado", etiquetas_candidatos[modelos_trayectoria]),
+       col = c("grey35", colores_modelos[modelos_trayectoria]),
+       lty = 1, lwd = 1.5, bty = "n", cex = 0.85, ncol = 2)
+mtext("Rendimientos observados y predicciones a un paso", outer = TRUE, line = 0.3)
+```
+
+```{r rmse-por-activo-candidatos, fig.height=5.5}
+modelos_con_actual <- unique(c("actual", candidato_a, candidato_b))
+mat <- t(vapply(modelos_con_actual, function(nombre) {
+  metricas_por_activo$RMSE[match(activos,
+    metricas_por_activo$activo[metricas_por_activo$modelo == nombre])]
+}, numeric(length(activos))))
+colnames(mat) <- activos
+barplot(mat, beside = TRUE, col = colores_modelos[modelos_con_actual],
+        names.arg = activos, ylab = "RMSE (fracción)",
+        main = "RMSE: candidatos y referencia", legend.text = etiquetas_modelo[modelos_con_actual],
+        args.legend = list(x = "topright", cex = 0.62, bty = "n"),
+        ylim = c(0, max(mat) * 1.25))
+```
+
+# Optimización y retornos de carteras
+
+En cada fecha se aplican los optimizadores `getAlphaMV`, `getAlphaLog` y `getAlphaU` de la entrega a las predicciones del candidato correspondiente. Después se calcula el retorno realizado con el rendimiento observado, siempre decidido antes de revelar ese dato.
+
+```{r riqueza-carteras, fig.height=8}
+par(mfrow = c(3, 1), mar = c(3.2, 4.5, 2.5, 1))
+for (cartera in c("MV", "LOG", "U")) {
+  sub <- retornos_long[retornos_long$cartera == cartera &
+                         retornos_long$modelo %in% unique(c("actual", candidato_a, candidato_b)), ]
+  sub$fecha <- as.Date(sub$fecha)
+  yr <- range(sub$riqueza, finite = TRUE)
+  plot(fechas_validacion, rep(1, length(fechas_validacion)), type = "n",
+       ylim = yr, xlab = "Fecha", ylab = "Capital / capital inicial",
+       main = paste("Cartera", cartera))
+  abline(h = 1, col = "grey70", lty = 2)
+  modelos_clave <- unique(c("actual", candidato_a, candidato_b))
+  for (nombre in modelos_clave) {
+    z <- sub[sub$modelo == nombre, ]
+    lines(z$fecha, z$riqueza, col = colores_modelos[nombre],
+          lwd = if (nombre == "actual") 2.2 else 1.4)
+  }
+  if (cartera == "U") {
+    legend("topleft", legend = etiquetas_candidatos[modelos_clave],
+           col = colores_modelos[modelos_clave], lty = 1, lwd = 1.6,
+           bty = "n", cex = 0.75)
+  }
+}
+```
+
+```{r pesos-temporales, fig.height=8}
+modelos_clave <- unique(c("actual", candidato_a, candidato_b))
+modelos_clave <- intersect(modelos_clave, unique(pesos_walk_forward$modelo))
+pesos_cols <- paste0("X", 1:5)
+par(mfrow = c(1, 3), mar = c(3.2, 4.5, 3.2, 1))
+for (cartera in c("MV", "LOG", "U")) {
+  sub <- pesos_walk_forward[pesos_walk_forward$cartera == cartera &
+                              pesos_walk_forward$modelo %in% modelos_clave, ]
+  sub$fecha <- as.Date(sub$fecha)
+  matplot(fechas_validacion, matrix(NA_real_, length(fechas_validacion), 5),
+          type = "n", ylim = c(0, 1), xlab = "Fecha", ylab = "Peso",
+          main = paste("Pesos", cartera), xaxt = "n")
+  axis.Date(1, at = pretty(fechas_validacion), format = "%b-%y", cex.axis = 0.7)
+  for (nombre in modelos_clave) {
+    z <- sub[sub$modelo == nombre, ]
+    matlines(z$fecha, as.matrix(z[pesos_cols]),
+             col = rep(colores_modelos[nombre], length(activos)),
+             lty = seq_along(activos),
+             lwd = if (nombre == "actual") 1.8 else 1)
+  }
+}
+legend("bottom", inset = c(0, -0.45), xpd = TRUE,
+       legend = etiquetas_candidatos[modelos_clave],
+       col = colores_modelos[modelos_clave], lty = 1,
+       bty = "n", horiz = TRUE, cex = 0.65)
+```
+
+```{r dispersion-retorno-riesgo, fig.height=5.5}
+par(mfrow = c(1, 3), mar = c(4.2, 4.2, 2.8, 0.8))
+for (cartera in c("MV", "LOG", "U")) {
+  z <- resumen_carteras[resumen_carteras$cartera == cartera &
+                          resumen_carteras$modelo %in% unique(c("actual", candidato_a, candidato_b)), ]
+  es_actual <- z$modelo == "actual"
+  plot(100 * z$desviacion, 100 * z$rendimiento_acumulado.378,
+       pch = ifelse(es_actual, 19, 17), cex = ifelse(es_actual, 1.3, 1.1),
+       col = colores_modelos[z$modelo],
+       xlab = "Volatilidad diaria (%)", ylab = "Retorno acumulado (%)",
+       main = paste("Cartera", cartera))
+  text(100 * z$desviacion, 100 * z$rendimiento_acumulado.378,
+       labels = etiquetas_candidatos[z$modelo], pos = 3, cex = 0.55,
+       col = colores_modelos[z$modelo])
+}
+```
+
+# Diferencias frente al modelo actual
+
+Las diferencias se calculan día a día frente al actual en las mismas fechas. Es una comparación emparejada (cada modelo comparte los días), pero orientativa: los retornos diarios pueden estar autocorrelacionados y esto es solo el bloque de validación.
+
+```{r diferencias-pareadas, fig.height=6}
+alt <- c(candidato_a, candidato_b)
+mat_diff <- sapply(c("MV", "LOG", "U"), function(cartera) {
+  vapply(alt, function(nombre) {
+    nuevo <- evaluaciones[[nombre]]$retornos_diarios[[cartera]]
+    base <- evaluaciones$actual$retornos_diarios[[cartera]]
+    mean(nuevo - base)
+  }, numeric(1))
+})
+rownames(mat_diff) <- alt
+par(mar = c(4, 10, 3, 1))
+barplot(t(mat_diff), beside = TRUE, horiz = TRUE, las = 1,
+        col = c(colores_modelos[candidato_a], colores_modelos[candidato_b]),
+        names.arg = etiquetas_candidatos[alt],
+        xlab = "Diferencia media de retorno diario frente al actual",
+        main = "Alternativas vs. predictor actual")
+abline(v = 0, col = "grey35", lty = 2)
+legend("bottomright", legend = c("MV", "LOG", "U"),
+       fill = c(colores_modelos[candidato_a], colores_modelos[candidato_b], "grey50"), bty = "n")
+```
+
+Los CSV `resumen_carteras.csv` y `comparacion_carteras.csv` conservan el detalle numérico (retorno acumulado, drawdown, log-crecimiento y diferencias frente al actual) sin llenar el informe de tablas.
+
+# Apéndice: análisis de autocorrelación (ACF)
+
+La ACF (*autocorrelation function*, función de autocorrelación) de los residuos indica si el error de hoy sigue relacionado con errores de días anteriores. Si sus barras quedan fuera de las bandas aproximadas, puede quedar estructura temporal sin modelar. La ACF de residuos al cuadrado busca dependencia en la magnitud del error, señal de volatilidad agrupada; no demuestra por sí sola que GARCH sea el mejor modelo.
+
+Este diagnóstico se calcula sobre los errores a un paso de validación de los dos candidatos seleccionados y del actual de referencia, para cada activo. Los retardos se expresan en sesiones.
+
+```{r acf-residuos, fig.height=9}
+modelos_acf <- unique(c("actual", candidato_a, candidato_b))
+colores_acf <- colores_modelos[modelos_acf]
+par(mfrow = c(3, 2), mar = c(3.2, 3.5, 2.4, 1), oma = c(0, 0, 1.5, 0))
+for (activo in activos) {
+  series <- lapply(modelos_acf, function(nombre) {
+    z <- predicciones_walk_forward[
+      predicciones_walk_forward$modelo == nombre &
+        predicciones_walk_forward$activo == activo, ]
+    z$observado - z$predicho
+  })
+  names(series) <- modelos_acf
+  max_lag <- 20L
+  acfs <- lapply(series, function(e) acf(e, lag.max = max_lag, plot = FALSE)$acf[-1])
+  band <- qnorm(0.975) / sqrt(length(series[[1]]))
+  plot(1:max_lag, acfs[[1]], type = "h", lwd = 2,
+       ylim = range(c(-band, band, unlist(acfs))),
+       xlab = "Retardo (sesiones)", ylab = "ACF(residuo)",
+       main = paste(activo, "residuos"))
+  abline(h = 0, col = "grey40")
+  abline(h = c(-band, band), col = "grey50", lty = 2)
+  for (i in seq_along(acfs)) {
+    points(1:max_lag, acfs[[i]], pch = 16 + i, col = colores_acf[i], cex = 0.7)
+  }
+  legend("topright", legend = etiquetas_candidatos[modelos_acf],
+         col = colores_acf, pch = 16 + seq_along(modelos_acf), bty = "n", cex = 0.55)
+}
+```
+
+```{r acf-residuos-cuadrados, fig.height=9}
+par(mfrow = c(3, 2), mar = c(3.2, 3.5, 2.4, 1), oma = c(0, 0, 1.5, 0))
+for (activo in activos) {
+  series <- lapply(modelos_acf, function(nombre) {
+    z <- predicciones_walk_forward[
+      predicciones_walk_forward$modelo == nombre &
+        predicciones_walk_forward$activo == activo, ]
+    z$observado - z$predicho
+  })
+  names(series) <- modelos_acf
+  max_lag <- 20L
+  acfs <- lapply(series, function(e) acf(e^2, lag.max = max_lag, plot = FALSE)$acf[-1])
+  band <- qnorm(0.975) / sqrt(length(series[[1]]))
+  plot(1:max_lag, acfs[[1]], type = "h", lwd = 2,
+       ylim = range(c(-band, band, unlist(acfs))),
+       xlab = "Retardo (sesiones)", ylab = "ACF(residuo²)",
+       main = paste(activo, "residuos al cuadrado"))
+  abline(h = 0, col = "grey40")
+  abline(h = c(-band, band), col = "grey50", lty = 2)
+  for (i in seq_along(acfs)) {
+    points(1:max_lag, acfs[[i]], pch = 16 + i, col = colores_acf[i], cex = 0.7)
+  }
+}
+```
+
+Las bandas son una referencia aproximada del 95 % bajo ausencia de autocorrelación y no corrigen por mirar varios retardos. La decisión sobre la media debe apoyarse en la validación de predicciones; la ACF de residuos cuadrados sirve para proponer diagnósticos adicionales de volatilidad, no para elegirlos solo por significancia visual.
+
+# Qué significan estos resultados
+
+El predictor híbrido mantiene las medias del VAR(1) para X1, X2, X4 y X5 y sustituye la media de X3 por un AR(2). La covarianza del híbrido se estima con residuos del VAR(1). AR(1)/AR(2) independientes, en cambio, no incluyen retardos cruzados entre activos.
+
+Una mejora del RMSE de X3 no garantiza mejores carteras: la optimización usa conjuntamente las cinco medias, sus covarianzas y las restricciones del símplex. Debemos juzgar candidatos por las figuras de predicción y por las tres carteras, no por una métrica aislada.
+
+## Límite respecto a la puntuación oficial
+
+El enunciado calcula la puntuación oficial MV y Log con los momentos condicionales verdaderos del simulador. Esos momentos no están en el CSV disponible, así que este informe no puede reproducir el score oficial ni las comparaciones easy/hard. No se confunden los momentos pronosticados con los verdaderos. La rentabilidad acumulada de U sí se puede calcular directamente con los retornos observados.
+
+# Reproducibilidad
+
+Generado desde el repositorio con `Rscript experimentos_series/tests/generar_informe.R`. El HTML incluye los gráficos y se guarda bajo `experimentos_series/informes/`.
+
+Las tablas numéricas completas se mantienen en `experimentos_series/resultados/` como archivos CSV para quien necesite consultar los valores exactos.
