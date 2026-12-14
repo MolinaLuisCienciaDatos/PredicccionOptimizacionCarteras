@@ -1,0 +1,26 @@
+---
+title: "angel"
+output: html_document
+---
+
+# Notación
+
+- `Alpha`: El vector con parámetros a optimizar. Por lo tanto, las funciones con `Alpha` en el nombre son **optimizadores**.
+
+- Lo que tenemos que elaborar son las funciones que hay dentro de `./source/funciones_dummy.R`. Esas son las que nos van a evaluar. Básicamente los optimizadores de las alphas, que son los pesos de nuestra cartera.
+
+# Mi interpretación
+
+La función `getPred()` devuelve cinco medias y una matriz de varianzas. Lo que intentamos predecir son las **medias condicionales del día siguiente**,
+
+$$
+\mu_{t+1}=\mathbb{E}[r_{t+1}\mid\mathcal{F}_t],
+$$
+
+donde $\mathcal{F}_t$ es "toda la información disponible hasta el final del día $t$", $\mathcal{F}_t=\{r_1,r_2,\dots,r_t\}$, donde $r_i$ es el rendimiento del día $i$. Estas medias no las conocemos. Solamente las conoce el profesor, que es quien tiene el simulador con el que ha generado los datos. Cada valor $r_t$ es una variable aleatoria! Es por eso que, desde un primer lugar, podemos definir una media $\mu_t$. Esta media se calcularía promediando todos los posibles valores de $r_t$, simulando/repitiendo el mismo día con el mismo pasado. Por lo tanto, también tiene una varianza correspondiente. Además, como no es un solo activo sino cinco (`X1-X5`), nos importa también el movimiento de un activo con respecto al de los demás. Esto nos define una matriz de covarianzas!
+
+$$
+\Sigma_{ij}=\operatorname{Cov}(r_{i,t+1},\,r_{j,t+1}\mid\mathcal{F}_t),
+$$
+
+donde $r_{i,t}$ se refiere al activo $i$ en el día $t$ (sí, hemos cambiado un poco la notación aquí).
