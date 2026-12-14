@@ -49,6 +49,8 @@ stopifnot(all(datos$fecha == sort(datos$fecha)))
 datos$bloque <- ifelse(datos$periodo <= 258, "Entrenamiento", "Validación")
 datos$bloque <- factor(datos$bloque, levels = c("Entrenamiento", "Validación"))
 
+datos_entrenamiento <- datos[datos$bloque == "Entrenamiento", ]
+rendimientos_entrenamiento <- datos_entrenamiento[activos]
 rendimientos <- datos[activos]
 fecha_inicio <- min(datos$fecha)
 fecha_fin <- max(datos$fecha)
@@ -120,33 +122,105 @@ knitr::kable(
 
 La volatilidad se mide con la desviación estándar muestral del rendimiento
 diario. Para facilitar la lectura, la siguiente figura muestra los rendimientos
-en porcentaje.
+en porcentaje. Para la exploración temporal y los diagnósticos de dependencia
+usamos solo las 258 observaciones de entrenamiento; así no se usa información
+de validación para decidir la estructura de los modelos.
 
 ```{r series-temporales, fig.height=8}
 par(mfrow = c(3, 2), mar = c(3.2, 4, 2.2, 1), oma = c(1, 0, 1, 0))
 for (activo in activos) {
   plot(
-    datos$fecha, 100 * datos[[activo]], type = "l",
+    datos_entrenamiento$fecha, 100 * datos_entrenamiento[[activo]], type = "l",
     col = "#2166AC", lwd = 0.8,
     main = activo, xlab = "Fecha", ylab = "Rendimiento diario (%)"
   )
   abline(h = 0, col = "#B2182B", lty = 2)
-  abline(v = datos$fecha[258], col = "#4D4D4D", lty = 3)
 }
 plot.new()
 legend(
   "center",
-  legend = c("Rendimiento", "Cero", "Fin del entrenamiento"),
-  col = c("#2166AC", "#B2182B", "#4D4D4D"),
-  lty = c(1, 2, 3), bty = "n", cex = 0.9
+  legend = c("Rendimiento", "Cero"),
+  col = c("#2166AC", "#B2182B"),
+  lty = c(1, 2), bty = "n", cex = 0.9
 )
-mtext("Evolución temporal de los rendimientos", outer = TRUE, line = -1, cex = 1.1)
+mtext("Evolución temporal de los rendimientos, entrenamiento", outer = TRUE, line = -1, cex = 1.1)
 ```
 
-La línea vertical separa visualmente entrenamiento y validación. En particular,
-`X4` presenta oscilaciones mucho mayores que el resto, algo que conviene tener
-en cuenta al estimar la matriz de covarianzas y al imponer restricciones de
-riesgo en la cartera.
+En particular, `X4` presenta oscilaciones mucho mayores que el resto, algo que
+conviene tener en cuenta al estimar la matriz de covarianzas y al imponer
+restricciones de riesgo en la cartera.
+
+## 4.1 Medias móviles
+
+Calculamos la media móvil simple de 30 sesiones para cada activo, usando solo el
+periodo de entrenamiento. La curva suaviza las oscilaciones diarias y permite
+ver cambios locales de nivel; no es una predicción ni sustituye el análisis de
+dependencia temporal.
+
+```{r medias-moviles, fig.height=7}
+ventana_media <- 30L
+medias_moviles <- sapply(activos, function(activo) {
+  x <- datos_entrenamiento[[activo]]
+  vapply(seq_along(x), function(i) {
+    if (i < ventana_media) NA_real_ else mean(x[(i - ventana_media + 1L):i])
+  }, numeric(1))
+})
+
+par(mfrow = c(3, 2), mar = c(3.2, 4, 2.2, 1), oma = c(1, 0, 1, 0))
+for (j in seq_along(activos)) {
+  activo <- activos[j]
+  plot(datos_entrenamiento$fecha, 100 * datos_entrenamiento[[activo]], type = "l",
+       col = adjustcolor("grey45", alpha.f = 0.65), lwd = 0.7,
+       main = activo, xlab = "Fecha", ylab = "Rendimiento (%)")
+  lines(datos_entrenamiento$fecha, 100 * medias_moviles[, j], col = "#D95F02", lwd = 1.8)
+  abline(h = 0, col = "#2166AC", lty = 2)
+}
+plot.new()
+legend("center", legend = c("Rendimiento", "Media móvil (30 sesiones)", "Cero"),
+       col = c("grey45", "#D95F02", "#2166AC"), lty = c(1, 1, 2),
+       lwd = c(1, 1.8, 1), bty = "n", cex = 0.9)
+mtext("Media móvil simple de 30 sesiones, periodo de entrenamiento",
+      outer = TRUE, line = -1, cex = 1.05)
+```
+
+La media móvil depende de la longitud de ventana elegida: ventanas más cortas
+responden antes, pero son más ruidosas. Aquí se usa como herramienta descriptiva,
+no para seleccionar parámetros con los datos de validación.
+
+## 4.2 ACF y PACF de los rendimientos
+
+La función de autocorrelación (ACF) muestra la relación lineal entre una serie y
+sus retardos; la función de autocorrelación parcial (PACF) mide la relación con
+cada retardo una vez controlados los retardos intermedios. Calculamos ambas
+hasta 30 sesiones para cada activo usando únicamente el periodo de entrenamiento.
+Las bandas punteadas son límites aproximados del 95 % bajo ausencia de
+autocorrelación; deben interpretarse como guía, no como pruebas independientes
+para cada retardo.
+
+```{r acf-rendimientos, fig.height=8}
+par(mfrow = c(3, 2), mar = c(3.2, 3.5, 2.2, 1), oma = c(1, 0, 1, 0))
+for (activo in activos) {
+  acf(rendimientos_entrenamiento[[activo]], lag.max = 30, plot = TRUE,
+      main = paste("ACF", activo), xlab = "Retardo (sesiones)")
+}
+mtext("ACF de los rendimientos, periodo de entrenamiento",
+      outer = TRUE, line = -1, cex = 1.05)
+```
+
+```{r pacf-rendimientos, fig.height=8}
+par(mfrow = c(3, 2), mar = c(3.2, 3.5, 2.2, 1), oma = c(1, 0, 1, 0))
+for (activo in activos) {
+  pacf(rendimientos_entrenamiento[[activo]], lag.max = 30, plot = TRUE,
+       main = paste("PACF", activo), xlab = "Retardo (sesiones)")
+}
+mtext("PACF de los rendimientos, periodo de entrenamiento",
+      outer = TRUE, line = -1, cex = 1.05)
+```
+
+Los picos que sobresalen de las bandas sugieren retardos con dependencia lineal,
+pero no identifican por sí solos el modelo correcto. La PACF ayuda a orientar el
+orden autorregresivo; la decisión final debe contrastarse con residuos y
+desempeño en validación, sin seleccionar el modelo mirando esos 120 días.
 
 # 5. Distribuciones y valores extremos
 
@@ -260,19 +334,18 @@ legend("topleft", legend = activos, col = c("#1B9E77", "#D95F02", "#7570B3", "#E
 ```{r volatilidad-movil}
 ventana <- 30
 volatilidad_movil <- sapply(activos, function(activo) {
-  x <- rendimientos[[activo]]
+  x <- rendimientos_entrenamiento[[activo]]
   vapply(seq_along(x), function(i) {
     if (i < ventana) NA_real_ else sd(x[(i - ventana + 1):i]) * sqrt(252)
   }, numeric(1))
 })
 
 matplot(
-  datos$fecha, 100 * volatilidad_movil, type = "l", lty = 1, lwd = 1.2,
+  datos_entrenamiento$fecha, 100 * volatilidad_movil, type = "l", lty = 1, lwd = 1.2,
   col = c("#1B9E77", "#D95F02", "#7570B3", "#E7298A", "#66A61E"),
   xlab = "Fecha", ylab = "Volatilidad anualizada (%)",
   main = "Volatilidad móvil de 30 sesiones"
 )
-abline(v = datos$fecha[258], col = "#4D4D4D", lty = 3)
 legend("topleft", legend = activos, col = c("#1B9E77", "#D95F02", "#7570B3", "#E7298A", "#66A61E"), lty = 1, lwd = 1.2, bty = "n")
 ```
 
