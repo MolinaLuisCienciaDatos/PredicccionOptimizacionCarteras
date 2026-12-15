@@ -1,7 +1,17 @@
 ---
 title: "angel"
-output: html_document
+output:
+  html_document:
+    css: wide.css
 ---
+
+```{r setup, include=FALSE}
+options(width = 200)  # caracteres por línea en la salida de R
+knitr::opts_chunk$set(comment = "#>")
+
+library(ggplot2)
+library(tidyr)
+```
 
 # Notación
 
@@ -24,3 +34,88 @@ $$
 $$
 
 donde $r_{i,t}$ se refiere al activo $i$ en el día $t$ (sí, hemos cambiado un poco la notación aquí).
+
+# Qué han hecho mis compañeros (`entrega2/`)?
+
+Cargamos las funciones que mejor han funcionado (se encuentran en `./entrega2`).
+
+```{r}
+rm(list = ls()) #borramos mierda
+source("../entrega2/eval_funcs.R")
+source("../entrega2/funciones_entrega.R")
+```
+
+Cargamos datos.
+
+```{r}
+datos      <- read.csv("../stock_returns_train.csv")
+activos    <- paste0("X", 1:5)
+ajuste     <- datos[1:258, activos]
+validacion <- datos[259:378, activos]
+optimizadores <- list(MV = getAlphaMV, LOG = getAlphaLog, RENT = getAlphaU)
+```
+
+Hacemos las predicciones de los 120 días siguientes mediante... (aquí todavía no se usa ningún optimizador).
+
+```{r}
+pred <- getPred_ts(ajuste, validacion, getPred)
+```
+
+Y ahora, con las predicciones hechas, invertimos. Tenemos 3 estrategias distintas. Mostramos los resultados de las tres.
+
+```{r}
+for (inciso in names(optimizadores)) {
+  pesos <- getAlpha_ts(pred$mu_hat, pred$Sigma_hat, optimizadores[[inciso]])
+  cat("\nInciso:", inciso, "\n")
+  print(resumenEstrategia(rowSums(pesos * as.matrix(validacion))))
+}
+print(getPredMetrics(ajuste, validacion, pred))
+```
+
+Great. Vamos a ver si entendemos el proceso.
+
+## `getPred_ts()`
+
+Dentro de `entrega2/eval_funcs.R` podemos encontrar la función `getPred_ts()`. Esta en sí misma no hace nada importante: sólo es un wrapper para la función `getPred`, donde se validan los resultados y se le da al output el formato esperado. Por lo tanto, la pregunta que nos debemos hacer es: ¿qué hace `getPred`?
+
+`getPred()` se haya en `entrega2/funciones_entrega.R` y contiene el contenido real del proyecto. Estas son las funciones que van a evaluar, y las que contienen la "chicha"; las que realizan las predicciones de las series temporales y las que generan los pesas de la cartera de inversión.
+
+Básicamente `getPred()` utiliza el modelo VAR(1) para todos los modelos excepto X3 (que veremos más adelante). VAR es una extensión del modelo AR para más de una variable. Por lo que será mejor empezar por el principio.
+
+Ya está! Lo he estudiado en mis apuntes. getPred() llama a `ajustar_VAR()`, que devuelve unas predicciones y unos residuos. Y punch! Esas predicciones son las del resto de la serie.
+
+# Ángel
+
+## Análisis estadístico. Elección de modelos
+
+Empezamos por el principio. Vamos a modelizar las predicciones.
+
+```{r}
+rm(list = ls()) #borramos mierda
+source("../entrega_angel/eval_funcs.R")
+source("../entrega_angel/funciones_entrega.R")
+
+datos      <- read.csv("../stock_returns_train.csv")
+activos    <- paste0("X", 1:5)
+X_train    <- datos[1:258, activos]
+X_val      <- datos[259:378, activos]
+```
+
+Lo primero es elegir un modelo para predecir cada variable. Para ello, vamos a hacernos una serie de preguntas que nos permetirán descartar poco a poco modelos hasta quedarnos finalmente con algunos candidatos.
+
+### 0. Inspección visual
+
+```{r, fig.height=8, fig.width=8}
+# Pasar a formato largo: una fila por (día, activo, rendimiento)
+X <- X_train
+X$dia <- seq_len(nrow(X))
+datos <- pivot_longer(X, cols = X1:X5, names_to = "activo", values_to = "r")
+
+ggplot(datos, aes(dia, r)) +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "grey50") +
+  geom_line() +
+  facet_wrap(~ activo, ncol = 1, scales = "free_y") +
+  labs(title = "Rendimientos diarios", x = "Día", y = "Rendimiento") +
+  theme_classic() +
+  theme(strip.background = element_blank())
+```
