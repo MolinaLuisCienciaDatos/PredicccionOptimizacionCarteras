@@ -1,13 +1,11 @@
-# Plantilla mínima: media y covarianza históricas, con pesos iguales.
+# VERSION DE ANGEL
 
 #' Predice con la media y la covarianza históricas del entrenamiento.
 #' @param X_train Tabla o matriz con las cinco columnas nombradas X1 a X5.
 #' @param X_test_past Observaciones anteriores del bloque de prueba; esta plantilla no las usa.
 #' @return Lista con mu_hat (cinco medias) y Sigma_hat (matriz 5 × 5).
 getPred <- function(X_train, X_test_past = NULL) {
-  activos <- paste0("X", 1:5)
-  train <- as.matrix(X_train[, activos, drop = FALSE])
-  list(mu_hat = colMeans(train), Sigma_hat = stats::cov(train))
+  prediccion_cartera(X_train, X_test_past)
 }
 
 
