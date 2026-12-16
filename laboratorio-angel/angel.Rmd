@@ -119,3 +119,66 @@ ggplot(datos, aes(dia, r)) +
   theme_classic() +
   theme(strip.background = element_blank())
 ```
+
+La línea discontinua es el cero.
+
+- No hay tendencia aparente en ninguna serie.
+
+- No hay rachas de oscilación
+
+- X3 sí que sufre un periodo de mayor frecuencia. La serie cambia de signo cada día. Esto sugiere autocorrelación negativa, a diferencia del periodo anterior a ese, que es más suave y por lo tanto autocorrelación positiva.
+
+- X3 pasa una temporada por debajo del 0, lo que sugiere un desplazamiento de la media local que tendremos que contrastar.
+
+- X1 y X2 formas ondas de varios días, lo que sugiere algo de correlación positiva. Se verá con la AFC.
+
+- Eje Y de X4: los límites son mucho mayores que el resto ($\pm 0.1$ frente $\pm 0.03$ del resto). Esto implica mayor volatilidad.
+
+```{r}
+ggplot(datos, aes(r)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30) +
+  geom_density(colour = "red") +
+  facet_wrap(~ activo, scales = "free") +
+  labs(title = "Histogramas", x = "Rendimiento", y = "Densidad") +
+  theme_classic() +
+  theme(strip.background = element_blank())
+```
+
+- No hay una gran asimetria aparente a excepción de X1, que tiene un pequeño pico en el lado derecho.
+
+- Colas normales??
+
+```{r}
+ggplot(datos, aes(sample = r)) +
+  stat_qq() +
+  stat_qq_line(colour = "red") +
+  facet_wrap(~ activo, scales = "free") +
+  labs(title = "QQ-plots normales", x = "Cuantiles teóricos", y = "Cuantiles muestrales") +
+  theme_classic() +
+  theme(strip.background = element_blank())
+```
+
+- La mayoría de puntos se comportan bien. Solamente unos pocos puntos (del orden de 2-3) se salen de la diagonal en los extremos de X3, X4 y X5. X2 también tiene un piquito extraño antes de la cola derecha.
+
+### 1. Estacionariedad
+
+```{r}
+library(tseries)      # adf.test, kpss.test
+library(strucchange)  # cambios estructurales
+```
+
+Tests ADF y KPSS (diapositiva 82 tema 4).
+
+```{r}
+# 1. ADF y KPSS (tienen hipótesis nulas opuestas)
+#    ADF:  H0 = raíz unitaria (NO estacionaria) -> queremos p < 0.05
+#    KPSS: H0 = estacionaria                    -> queremos p > 0.05
+contrastes <- t(sapply(X_train, \(x) c(
+  p_ADF  = adf.test(x)$p.value,
+  p_KPSS = kpss.test(x, null = "Level")$p.value)))
+round(contrastes, 3)
+```
+
+- Con una confianza del 95% (o incluso más!), ADF rechaza X1, X2, X4, X5 mientras que KPSS no. Esto es evidencia de **no estacionariedad**.
+
+- X3: ambos tests rechazan, por lo que la evidencia no nos permite extraer conclusiones acerca de la estacionariedad de la serie. Los tests se contradicen, lo cual hace "saltar la señal de alarma".
