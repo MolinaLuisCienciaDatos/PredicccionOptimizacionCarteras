@@ -108,10 +108,10 @@ Lo primero es elegir un modelo para predecir cada variable. Para ello, vamos a h
 ```{r, fig.height=8, fig.width=8}
 # Pasar a formato largo: una fila por (día, activo, rendimiento)
 X <- X_train
-X$dia <- seq_len(nrow(X))
-datos <- pivot_longer(X, cols = X1:X5, names_to = "activo", values_to = "r")
+X$fecha <- as.Date(datos$fecha[seq_len(nrow(X))])
+datos_largo <- pivot_longer(X, cols = X1:X5, names_to = "activo", values_to = "r")
 
-ggplot(datos, aes(dia, r)) +
+ggplot(datos_largo, aes(fecha, r)) +
   geom_hline(yintercept = 0, linetype = "dashed", colour = "grey50") +
   geom_line() +
   facet_wrap(~ activo, ncol = 1, scales = "free_y") +
@@ -135,7 +135,7 @@ La línea discontinua es el cero.
 - Eje Y de X4: los límites son mucho mayores que el resto ($\pm 0.1$ frente $\pm 0.03$ del resto). Esto implica mayor volatilidad.
 
 ```{r}
-ggplot(datos, aes(r)) +
+ggplot(datos_largo, aes(r)) +
   geom_histogram(aes(y = after_stat(density)), bins = 30) +
   geom_density(colour = "red") +
   facet_wrap(~ activo, scales = "free") +
@@ -149,7 +149,7 @@ ggplot(datos, aes(r)) +
 - Colas normales??
 
 ```{r}
-ggplot(datos, aes(sample = r)) +
+ggplot(datos_largo, aes(sample = r)) +
   stat_qq() +
   stat_qq_line(colour = "red") +
   facet_wrap(~ activo, scales = "free") +
@@ -179,6 +179,184 @@ contrastes <- t(sapply(X_train, \(x) c(
 round(contrastes, 3)
 ```
 
-- Con una confianza del 95% (o incluso más!), ADF rechaza X1, X2, X4, X5 mientras que KPSS no. Esto es evidencia de **no estacionariedad**.
+- Con una confianza del 95% (o incluso más!), ADF rechaza X1, X2, X4, X5 mientras que KPSS no. Esto es evidencia de **estacionariedad**.
 
 - X3: ambos tests rechazan, por lo que la evidencia no nos permite extraer conclusiones acerca de la estacionariedad de la serie. Los tests se contradicen, lo cual hace "saltar la señal de alarma".
+
+  - Es posible que ambos test se contradigan a pesar de tener hipotesis nulas opuestas. Esto se debe a que parten de hipótesis distintas. En concreto, ADF es sensible a las medias locales: si una serie oscila alrededor de una media durante un periodo, pero luego esa media cambia y oscila durante otro periodo... mientras en cada periodo la serie tienda a volver a la misma media, ADF rechazará la hipótesis. No obstante, KPSS sólo es sensible al valor de la media global. Si hay una racha larga por encima o por debajo de la media global, KPSS rechazará.
+
+  - X3 tiene un periodo que oscila por debajo del cero. Debe de ser eso.
+
+### 2. Dependencia lineal en la media y estacionalidad.
+
+```{r, fig.height=8, fig.width=8}
+par(mfrow = c(3, 2))
+for (a in activos) acf(X_train[[a]], lag.max = 30, main = a)
+```
+
+```{r, fig.height=8, fig.width=8}
+par(mfrow = c(3, 2))
+for (a in activos) pacf(X_train[[a]], lag.max = 30, main = a)
+```
+
+Norma de pulgar:
+
+- Si PACF corta en $p$ y ACF decae: AR($p$).
+
+- Si ACF corta en q y PACF decae: MA($q$).
+
+- Si ambas decaen: ARMA($p, q$).
+
+```{r}
+a = 'Por qué funciona la regla AR(p): la PACF se corta y la ACF decae.
+
+Toma un AR(1): yₜ = φyₜ₋₁ + εₜ.
+
+PACF: yₜ solo depende directamente de yₜ₋₁. Si metes yₜ₋₂ en la regresión, su coeficiente es 0 porque no aporta nada nuevo. Así que la PACF vale φ en k = 1 y 0 a partir de ahí. En un AR(p), se corta después de p.
+ACF: el efecto se transmite en cadena, de ayer a hoy, de anteayer a ayer… Sale ρₖ = φᵏ, que decae geométricamente pero nunca es exactamente 0.
+
+MA(q): la ACF se corta y la PACF decae.
+Toma un MA(1): yₜ = εₜ + θεₜ₋₁.
+
+ACF: yₜ e yₜ₋₁ comparten el shock εₜ₋₁, así que están correlacionados. yₜ e yₜ₋₂ no comparten ningún shock, así que ρ₂ = 0 exactamente. En un MA(q), la ACF se corta después de q.
+PACF: un MA invertible se puede reescribir como un AR(∞): yₜ = θyₜ₋₁ − θ²yₜ₋₂ + … + εₜ. Todos los retardos tienen efecto directo, así que la PACF decae sin cortarse.
+
+ARMA(p,q). Tiene una parte AR (memoria en cadena) y una parte MA (shocks compartidos), así que ninguna de las dos funciones se corta: ambas decaen.
+'
+```
+
+Analizando (nota: "corta" significa "último retardo significativo"; nota2: todos los k están desplazados en +1):
+
+- X1: ACF corta en $k=4$, PACF corta en $k=2 \rightarrow$ AR(1)
+
+- X2: ACF corta en $k=6$, PACF corta en $k=2 \rightarrow$ AR(1)
+
+- X3: ACF corta en $k=5$... aunque oscila. Es un poco raro. PACF corta en $k=3$, pero también oscila y de hecho $k=1$ tiene más PACF que $k=0$. Además, tiene piquitos de PACF en $k=15, 30$. Quizás esto sugiera una estacionalidad? Esto es muy raro y habrá que estudiarlo bien. En cualquier caso, si ignoramos las rarezas esto sugeriría un AR(2).
+
+  - Corrección: Una ACF que oscila es típica de un AR(2) con coeficientes de signos distintos.
+
+- X4: ACF corta en $k=2$, PACF corta en $k=2$. Esto sugiere tanto un AR(1) como un MA(1) ya que la señal es débil, pero lo cierto es que hay otro pico en $k=16$ en ambas, que además es muy notable en PACF. Hay algo raro aquí que merece la pena investigar. Aunque quizás es un falso positivo.
+
+- X5: ACF corta en $k=2$, PACF corta en $k=2$ aunque con piquitos en los múltiples de diez $k=10, 20$... No parece muy alarmante porque están dentro de las barras azules pero quizás merezca la pena estudiarlo. También sugiere AR(1) o MA(1), señal débil.
+
+Veamos el ACF por tramos en X3:
+
+```{r}
+x3 <- datos$X3
+
+# Tramos (ajusta los cortes si breakpoints() te dio otros días)
+tramos <- list(
+  "Días 1-74"    = x3[1:74],
+  "Días 75-170"  = x3[75:170],
+  "Días 171-258" = x3[171:258]
+)
+
+# ACF y PACF de cada tramo: una columna por tramo
+par(mfrow = c(2, 3))
+for (n in names(tramos)) acf(tramos[[n]],  lag.max = 15, main = paste("ACF", n))
+for (n in names(tramos)) pacf(tramos[[n]], lag.max = 15, main = paste("PACF", n))
+par(mfrow = c(1, 1))
+
+# Resumen numérico: autocorrelación de orden 1 y 2 en cada tramo
+round(sapply(tramos, \(x) acf(x, lag.max = 2, plot = FALSE)$acf[2:3]), 2)
+```
+
+- Días 1-74: ACF corta en $k=2$, PACF corta en $k=1$.
+
+- Días 75-170: ACF corta en $k=3$ alternando signo, PACF corta en $k=1$ (aunque la barra de $k=2$ está al límite de la banda de significación).
+
+- Días 171-258: ACF corta en $k=2$, PACF corta en $k=2$, aunque ambas tienen el siguiente retardo al imite de la banda de significación.
+
+En cada tramo, X3 vale casi un AR(1). Lo único que cambia es el signo del coeficiente del ajuste de PACF.
+
+Claude: Qué implica para getPred(). Un AR con coeficientes fijos estimados con todo el histórico predice mal X3, porque su φ₁ sería una media de +0,7 y −0,6 que no describe ningún momento. Lo razonable es estimar φ₁ localmente (ventana móvil o ponderación que olvide el pasado) y, como mucho, mantener φ₂ global. Es justo lo que hicieron tus compañeros: «AR(2) con φ₁ local». La decisión difícil será el tamaño de la ventana. Si es corta, detecta antes el cambio de régimen pero estima con ruido. Si es larga, estima mejor pero tarda en reaccionar. Eso se decide en validación, no con estas gráficas.
+
+Lo bueno es que en general, no hay signos de estacionalidad. Descartamos SARIMA.
+
+```{r}
+# 1. ¿Hay algo que modelar? (serie original)
+sapply(X_train, \(x) Box.test(x, lag = 10, type = "Ljung-Box")$p.value)
+```
+
+El test de Ljung-Box da p-valores muy bajos, por lo que "sí que hay algo que modelar". Gracias Einstein.
+
+```{r}
+# 2. Orden del AR por AIC y BIC (orden máximo 5)
+orden <- sapply(X_train, \(x) {
+  aic <- sapply(0:5, \(p) AIC(arima(x, order = c(p, 0, 0), method = "ML")))
+  bic <- sapply(0:5, \(p) BIC(arima(x, order = c(p, 0, 0), method = "ML")))
+  c(p_AIC = which.min(aic) - 1, p_BIC = which.min(bic) - 1)
+})
+orden
+```
+
+Aquí se han construido 6 modelos AR y se han comparado en base a sus criterios AIC y BIC. Coinciden en X1, X2, X4, X5: AR(1). En X3 hay discrepancia, y tiene sentido porque es un AR(1) por tramos. Ya hemos quedado en que es mejor modelizarlo con un AR(2) pero con un AR(1) local (aunque todavía no entiendo por qué o cómo se puede hacer eso).
+
+```{r}
+# 3. ¿Los residuos del AR elegido ya son ruido blanco?
+p <- c(X1 = 1, X2 = 1, X3 = 2, X4 = 1, X5 = 1)   # cambia según el paso 2
+sapply(names(p), \(a) {
+  e <- residuals(arima(X_train[[a]], order = c(p[a], 0, 0), method = "ML"))
+  Box.test(e, lag = 10, type = "Ljung-Box", fitdf = p[a])$p.value
+})
+```
+
+Al hacer un test Ljung-Box sobre los **residuos** de cada modelo AR, vemos que no rechaza en ningún caso. Eso quiere decir que no se rechaza que los residuos sean ruido blanco. Esto es maravilloso: Los modelos están haciendo algo útil y sus residuos se comportan como *residuos*: ruido blanco. No hay un aparente en lo residuos. Y lo más importante: el modelo ya ha extraído toda la dependencia lineal y añadir más retardos AR no mejoraría las predicciones.
+
+Todo esto en train, claro!
+
+### 4. ¿Dependen unas series de otras?
+
+```{r}
+X <- as.matrix(X_train)
+n <- nrow(X)
+
+# 0. Correlación contemporánea (para la covarianza, no para la media)
+library(corrplot)
+corrplot(cor(X), method = "color", addCoef.col = "black", type = "upper")
+```
+
+Mucha correlación entre series.
+
+```{r}
+# Correlaciones cruzadas a 1 día: fila = activo hoy, columna = activo ayer
+cc <- cor(X[-1, ], X[-n, ])
+dimnames(cc) <- list(paste0(colnames(X), "_t"), paste0(colnames(X), "_t-1"))
+corrplot(cc, method = "color", addCoef.col = "black", tl.col = "black")
+```
+
+Existe correlación a un retardo, también. Aunque poca.
+
+```{r}
+# 2. Causalidad de Granger: ¿el ayer de j mejora el AR propio de i?
+#    Compara AR propio frente a AR propio + j(t-1) con un contraste F
+p_own <- c(X1 = 1, X2 = 1, X3 = 2, X4 = 1, X5 = 1)
+retardo <- function(x, k) c(rep(NA, k), head(x, -k))
+
+granger <- sapply(colnames(X), \(j) sapply(colnames(X), \(i) {
+  if (i == j) return(NA)
+  propios <- sapply(1:p_own[i], \(k) retardo(X[, i], k))
+  m0 <- lm(X[, i] ~ propios)
+  m1 <- lm(X[, i] ~ propios + retardo(X[, j], 1))
+  anova(m0, m1)$`Pr(>F)`[2]
+}))
+round(granger, 3)   # fila = predicho (i), columna = predictor (j)
+```
+
+No sé que es Granger ni lo hemos dado.
+
+```{r}
+# 3. Comparación global: 5 AR por separado frente a un VAR(1)
+library(vars)
+lag1 <- X[-n, ]; colnames(lag1) <- paste0(colnames(X), "_1")
+hoy  <- X[-1, ]
+sapply(colnames(X), \(i) c(
+  AR  = BIC(lm(hoy[, i] ~ lag1[, paste0(i, "_1")])),
+  VAR = BIC(lm(hoy[, i] ~ lag1))))
+```
+
+Conclusión:
+
+No entiendo el Granger ni los BICs, pero las puntuaiones de AR son mejores que VAR. Esto quiere decir que quizás usar AR individuales mejore las predicciones, en comparacion con los VAR que hay ahora. No obstante, esto en train. Quizás en validation esto no sea así.
+
+Por lo menos ya tengo algo que probar por mi cuenta y algo que aportar al equipo. Eso será lo que prueba. Sustituir todos a AR(1) excepto X3 que se queda como está.
