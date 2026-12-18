@@ -360,3 +360,122 @@ Conclusión:
 No entiendo el Granger ni los BICs, pero las puntuaiones de AR son mejores que VAR. Esto quiere decir que quizás usar AR individuales mejore las predicciones, en comparacion con los VAR que hay ahora. No obstante, esto en train. Quizás en validation esto no sea así.
 
 Por lo menos ya tengo algo que probar por mi cuenta y algo que aportar al equipo. Eso será lo que prueba. Sustituir todos a AR(1) excepto X3 que se queda como está.
+
+### 5. Varianza cambia con el tiempo?
+
+```{r}
+library(FinTS)   # ArchTest()
+```
+
+```{r, fig.height=8, fig.width=8}
+p <- c(X1 = 1, X2 = 1, X3 = 2, X4 = 1, X5 = 1)
+e <- sapply(names(p), \(a) residuals(arima(X_train[[a]], order = c(p[a], 0, 0), method = "ML")))
+
+# 1. ACF de los residuos al cuadrado
+par(mfrow = c(2, 3))
+for (a in names(p)) acf(e[, a]^2, lag.max = 20, main = paste(a, "- e²"))
+```
+
+**ACF de e²:** casi todas las barras quedan dentro de las bandas. Solo X3 tiene un par de barras rozando el límite, en los retardos 1 y 12, y con 20 retardos es lo que cabe esperar por azar.
+
+```{r}
+# 2. Ljung–Box sobre e² y 3. ARCH-LM (H0: varianza constante)
+round(rbind(
+  LB_e2  = apply(e, 2, \(x) Box.test(x^2, lag = 10, type = "Ljung-Box")$p.value),
+  ARCH_LM = apply(e, 2, \(x) ArchTest(x, lags = 5)$p.value)
+), 3)
+```
+
+**Ljung–Box sobre e² y ARCH-LM:** todos los p son mayores que 0,25, así que ninguno rechaza la varianza constante. Además, los dos contrastes coinciden.
+
+```{r}
+# 3. Si hay efecto ARCH: AR(p) + GARCH(1,1) y comparar BIC con varianza constante
+bic_garch <- sapply(names(p), \(a) {
+  ajusta <- \(g) infocriteria(ugarchfit(ugarchspec(
+    variance.model = list(garchOrder = g),
+    mean.model = list(armaOrder = c(p[a], 0))), X_train[[a]]))["Bayes", ]
+  c(constante = ajusta(c(0, 0)), GARCH11 = ajusta(c(1, 1)))
+})
+round(bic_garch, 3)
+```
+
+**Cierre del paso 5:** varianza constante en los cinco activos, sin GARCH. En getPred() basta con estimar la varianza de los residuos del AR, o mejor la matriz de covarianzas completa de los residuos, porque en el paso 4 vimos que los activos se mueven juntos el mismo día.
+
+```{r}
+library(tseries)
+sapply(colnames(e), \(a) {
+  g <- garch(e[, a], order = c(1, 1), trace = FALSE)
+  c(BIC_cte = BIC(arima(e[, a], order = c(0, 0, 0))),
+    BIC_garch = -2 * as.numeric(logLik(g)) + 3 * log(nrow(e)))
+})
+```
+
+Como esperábamos, **la varianza constante gana en los cinco activos**. La ventaja va de 5 puntos de BIC en X3 a entre 9 y 13 en el resto. El GARCH añade 2 parámetros que no mejoran el ajuste, así que el paso 5 queda cerrado: **no hay GARCH en ningún activo**.
+
+Los modelos ARCH se usan para modelizar las time series que tengan varianza del error que siga un AR. Los GARCH son la versión generalizada para cuando sigue un ARMA.
+
+### 6. ¿Es lineal y estable?
+
+```{r}
+library(tseries)  # bds.test, jarque.bera.test
+library(TSA)      # Tsay.test
+library(lmtest)   # resettest
+library(mvtnorm)  # dmvnorm
+p <- c(X1 = 1, X2 = 1, X3 = 2, X4 = 1, X5 = 1)
+```
+
+```{r}
+# BDS sobre los residuos (H0: iid). Se queda con el p mínimo de las dimensiones probadas
+sapply(colnames(e), \(a) min(bds.test(e[, a], m = 3)$p.value))
+
+# Tsay (H0: el AR(p) es lineal)
+sapply(names(p), \(a) Tsay.test(X_train[[a]], order = p[a])$p.value)
+
+# RESET sobre la regresión AR (H0: la forma lineal basta)
+sapply(names(p), \(a) {
+  L <- embed(X_train[[a]], p[a] + 1)
+  resettest(L[, 1] ~ L[, -1])$p.value
+})
+
+# Estabilidad: φ1 estimado en ventanas móviles de 60 días
+v <- 60
+phi <- sapply(names(p), \(a) sapply(v:nrow(X_train), \(t)
+                                    coef(arima(X_train[[a]][(t - v + 1):t], order = c(p[a], 0, 0), method = "CSS"))[1]))
+matplot(v:nrow(X_train), phi, type = "l", lty = 1, xlab = "Día", ylab = "φ1 (ventana 60)")
+abline(h = 0, lty = 2); legend("bottomleft", names(p), col = 1:5, lty = 1)
+```
+
+### 7. Diagnóstico de residuos
+
+```{r}
+par(mfrow = c(2, 3))
+for (a in colnames(e)) { qqnorm(e[, a], main = a); qqline(e[, a]) }
+par(mfrow = c(1, 1))
+sapply(colnames(e), \(a) jarque.bera.test(e[, a])$p.value)
+```
+
+### 8. Validación fuera de muestra
+
+```{r}
+Xall <- as.matrix(datos[, names(p)])
+n_tr <- 258
+
+predice <- function(H, ordenes) {
+  fits <- lapply(colnames(H), \(a) arima(H[, a], order = c(ordenes[a], 0, 0), method = "CSS-ML"))
+  list(mu    = sapply(fits, \(f) predict(f, 1)$pred),
+       Sigma = cov(sapply(fits, residuals)))
+}
+
+modelos <- list(Constante = setNames(rep(0, 5), names(p)), AR = p)
+
+sapply(modelos, \(o) {
+  r <- sapply((n_tr + 1):nrow(Xall), \(t) {
+    pr <- predice(Xall[1:(t - 1), ], o)
+    y  <- Xall[t, ]
+    w  <- solve(pr$Sigma, pr$mu); w <- w / sum(abs(w))   # ⚠️ cambia por tu regla de cartera
+    c(nll = -dmvnorm(y, pr$mu, pr$Sigma, log = TRUE), ret = sum(w * y))
+  })
+  c(NLL = mean(r["nll", ]), ret_medio = mean(r["ret", ]),
+    Sharpe = mean(r["ret", ]) / sd(r["ret", ]))
+})
+```
