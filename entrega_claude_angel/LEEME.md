@@ -1,4 +1,4 @@
-# Entrega claude_angel
+# Entrega
 
 Misma estructura que la plantilla del profesor (`source/`):
 
@@ -22,7 +22,7 @@ Correlación constante (CCC-GARCH). Optimizadores: QP exacto en el símplex por 
 
 ## Resultados (rentabilidad acumulada realizada)
 
-| Pliegue | Inciso | entrega2 | claude_angel |
+| Pliegue | Inciso | entrega2 | entrega final |
 |---|---|---|---|
 | F2 = validación oficial (ajuste 1:258, prueba 259:378) | MV | 1.119 | **1.169** |
 | | LOG | 1.119 | **1.173** |
@@ -35,7 +35,7 @@ Correlación constante (CCC-GARCH). Optimizadores: QP exacto en el símplex por 
 
 D1 = proceso ajustado con φ de X4 constante; D2 = con φ de X4 periódico. Utilidades ×1e4 con los momentos verdaderos (como puntúa el profesor los incisos 1 y 2).
 
-| | entrega2 D1 | claude_angel D1 | entrega2 D2 | claude_angel D2 |
+| | entrega2 D1 | entrega final D1 | entrega2 D2 | entrega final D2 |
 |---|---|---|---|---|
 | Utilidad MV (γ = 30) | 53.09 | **54.12** | 54.23 | **57.23** |
 | Utilidad Log (γ = 30) | 52.88 | **53.91** | 54.01 | **57.12** |

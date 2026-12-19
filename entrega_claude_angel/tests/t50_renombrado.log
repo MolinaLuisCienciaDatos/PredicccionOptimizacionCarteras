@@ -1,0 +1,7 @@
+F1 predicciones idénticas: TRUE 
+F2 predicciones idénticas: TRUE 
+[1] TRUE
+[1] TRUE
+getPred en entradas sueltas: comprobado
+Optimizadores comparados en 540 casos (aleatorios + predicciones reales de F1 y F2)
+RESULTADO: TODO IDÉNTICO

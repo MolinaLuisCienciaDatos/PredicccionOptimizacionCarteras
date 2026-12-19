@@ -1,6 +1,6 @@
 # Comprobación de la entrega con el esquema de evaluar_ejemplo.R:
 # ajuste con las 258 primeras observaciones y validación con las 120 siguientes.
-# Ejecutar desde la carpeta entrega_claude_angel:  Rscript evaluar_entrega.R
+# Ejecutar desde esta carpeta:  Rscript evaluar_entrega.R
 source("eval_funcs.R")
 source("funciones_entrega.R")
 

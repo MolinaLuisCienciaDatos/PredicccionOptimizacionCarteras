@@ -1,6 +1,6 @@
 # =============================================================================
 # Proyecto: predicción y optimización de carteras · Estadística y Optimización 2026-2027
-# Entrega "claude_angel". Solo R base + 'stats'.
+# Solo R base + 'stats'.
 #
 # Funciones de la entrega [enunciado, p. 2]:
 #   getPred(X_train, X_test_past = NULL) -> list(mu_hat, Sigma_hat)

@@ -3,8 +3,8 @@
 source("tests/harness.R")
 ent <- new.env(); sys.source("funciones_entrega.R", envir = ent)
 e2 <- new.env(); sys.source("../entrega2/funciones_entrega.R", envir = e2)
-for (lab in c("claude_angel", "entrega2")) {
-  env <- if (lab == "claude_angel") ent else e2
+for (lab in c("entrega_final", "entrega2")) {
+  env <- if (lab == "entrega_final") ent else e2
   for (fn in names(FOLDS)) {
     P <- walk_preds(env$getPred, FOLDS[[fn]]["fit"], FOLDS[[fn]]["end"])
     res <- sapply(c("getAlphaMV", "getAlphaLog", "getAlphaU"), function(f) cumret(weights_ts(P, env[[f]]), P$X))
