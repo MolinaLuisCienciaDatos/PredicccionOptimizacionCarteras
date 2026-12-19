@@ -4,7 +4,7 @@ Entrega final del modelo de cartera. Usa los datos originales de `stock_returns_
 
 ## Modelo
 
-- EWMA actualiza la varianza de X4 y sus covarianzas cruzadas con X1, X2, X3 y X5; las demás entradas siguen la matriz base.
+- La EWMA calibrada actualiza una sola vez la varianza de X4 y sus covarianzas cruzadas; las demás entradas permanecen en la matriz base.
 - RENT usa `gamma_t = 30 + 34 p_t`, donde `p_t` es la probabilidad causal del estado favorable de X3. Gamma modifica la aversión al riesgo de la cartera, no las predicciones de medias ni covarianzas.
 - La calibración mantiene candidatos por NLL gaussiano multivariante y RMSE de varianza de X4; para cada candidato, selecciona solo RENT adaptativa por crecimiento logarítmico, con desempates por máximo drawdown y NLL.
 - La interfaz pública `getPred_base(X_train, X_test_past = NULL)` calibra con las primeras 258 filas, exige ese mínimo y reutiliza los lambdas mientras ese bloque permanezca idéntico. Las filas de entrenamiento y de pasado añadidas siguen entrando en cada pronóstico.

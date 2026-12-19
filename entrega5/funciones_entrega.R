@@ -411,26 +411,9 @@ prediccion_cartera <- function(X_train, X_test_past = NULL, p = 1,
 
 # Función de entrega
 .getPred_base_base <- function(X_train, X_test_past = NULL) {
-  pred_base <- prediccion_cartera(
+  prediccion_cartera(
     X_train, X_test_past, p = 1,
-    lambda_X3 = 0.93, lambda_X4 = 0.95, x3 = "markov"
-  )
-  Y <- X_train
-  if (!is.null(X_test_past) && nrow(X_test_past) > 0L) {
-    Y <- rbind(Y, X_test_past)
-  }
-  activos <- paste0("X", 1:5)
-  if (is.data.frame(Y) && all(activos %in% names(Y))) Y <- Y[activos]
-  Y <- as.matrix(Y)
-  colnames(Y) <- activos
-
-  Sigma_ewma <- construir_covarianza_ewma_x4(
-    pred_base$Sigma_hat, extraer_residuos_e2(Y), lambda = 0.99
-  )$Sigma
-  list(
-    mu_hat = pred_base$mu_hat,
-    Sigma_hat = Sigma_ewma,
-    prob_favorable_X3 = pred_base$prob_favorable_X3
+    lambda_X3 = 0.93, lambda_X4 = NA_real_, x3 = "markov"
   )
 }
 

@@ -3,7 +3,7 @@
 ## Resumen ejecutivo
 
 RENT usa `gamma_t = 30 + 34 p_t`, con `p_t` como probabilidad causal del estado favorable de X3. En 172 decisiones hay 172 probabilidades X3 disponibles; gamma toma valores entre 30.00 y 64.00 (media 45.68).
-La calibración seleccionó `NLL`, con `lambda_var_X4=0.9791`, `lambda_cov_X4=0.9814902`, NLL interno `-16.36247` y RMSE interno de varianza X4 `0.00219808`.
+La calibración seleccionó `NLL`, con `lambda_var_X4=0.9791`, `lambda_cov_X4=0.9814935`, NLL interno `-16.36247` y RMSE interno de varianza X4 `0.00219808`.
 En la ventana externa, la cartera RENT adaptativa obtuvo retorno acumulado 120.1506%, volatilidad diaria 1.1382% y máximo drawdown 4.3650%.
 
 La ventana externa se ha examinado en experimentos previos; no es una evaluación final intocable. Además, las 52 filas internas participan en la selección de parámetros y en la elección de regla, por lo que su rendimiento de cartera puede ser optimista.
@@ -18,7 +18,7 @@ Se usan las 378 filas originales con X1–X5: ajuste inicial en filas 1–206, s
 
 | Ventana | Estrategia | Retorno acumulado | Volatilidad diaria | Máximo drawdown |
 | --- | --- | --- | --- | --- |
-| Interna (52) | RENT adaptativa (gamma=30+34p) | 26.5328% | 1.0473% | 3.7222% |
+| Interna (52) | RENT adaptativa (gamma=30+34p) | 26.5328% | 1.0473% | 3.7223% |
 | Externa (120) | RENT adaptativa (gamma=30+34p) | 120.1506% | 1.1382% | 4.3650% |
 | Completa (172) | RENT adaptativa (gamma=30+34p) | 178.5627% | 1.1126% | 4.3650% |
 
@@ -59,8 +59,8 @@ NLL multivariante y RMSE de segundo momento resumen el ajuste agregado. El segun
 
 | Ventana | NLL multivariante | RMSE segundo momento | RMSE correlación | Ratio var X1 | Ratio var X2 | Ratio var X3 | Ratio var X4 | Ratio var X5 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Interna (52) | -16.36247 | 3.89898e-05 | 0.08177 | 1.234 | 1.261 | 0.842 | 0.912 | 1.254 |
-| Externa (120) | -15.96753 | 0.00019925 | 0.03549 | 0.958 | 0.830 | 0.959 | 1.469 | 1.207 |
+| Interna (52) | -16.36247 | 3.89912e-05 | 0.08178 | 1.234 | 1.261 | 0.842 | 0.912 | 1.254 |
+| Externa (120) | -15.96771 | 0.00019925 | 0.03549 | 0.958 | 0.830 | 0.959 | 1.469 | 1.207 |
 
 <img src="graficos/matrices_covarianza_externas.png" alt="Covarianza pronosticada y segundo momento residual externo">
 

@@ -73,6 +73,12 @@ X_eval <- as.data.frame(
   check.names = FALSE
 )
 names(X_eval) <- activos
+base_entrega <- .getPred_base_base(X_train, X_eval)
+base_sin_ewma_esperada <- prediccion_cartera(
+  X_train, X_eval, p = 1, lambda_X3 = 0.93,
+  lambda_X4 = NA_real_, x3 = "markov"
+)
+stopifnot(isTRUE(all.equal(base_entrega, base_sin_ewma_esperada)))
 
 cache_calls <- new.env(parent = emptyenv())
 cache_calls$calibration_rows <- integer()
