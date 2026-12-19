@@ -1,6 +1,6 @@
 .entorno_local_entrega5 <- function() {
   list(
-    getPred_base = getPred_base,
+    getPred_base = .getPred_base_base,
     getPred_ts = getPred_ts,
     extraer_residuos_e2 = extraer_residuos_e2,
     construir_covarianza_ewma_x4 = construir_covarianza_ewma_x4,
@@ -113,36 +113,48 @@
   as.numeric(p)
 }
 
+.calcular_pesos_rent_adaptativa_entrega5 <- function(pred, entorno, nombre) {
+  n <- nrow(pred$mu_hat)
+  probabilidad <- .validar_predicciones_entrega5(pred, n, nombre)
+  gamma_U <- gamma_por_probabilidad_x3(probabilidad)
+  pesos <- matrix(NA_real_, n, 5L,
+                  dimnames = list(NULL, paste0("X", 1:5)))
+  for (t in seq_len(n)) {
+    w <- as.numeric(entorno$getAlphaU(
+      pred$mu_hat[t, ], pred$Sigma_hat[, , t], gamma_U = gamma_U[t]
+    ))
+    if (!isTRUE(getChecks(w))) {
+      stop("RENT adaptativa produjo pesos no factibles.", call. = FALSE)
+    }
+    pesos[t, ] <- w
+  }
+  list(prob_favorable_X3 = probabilidad, gamma_U = gamma_U, pesos = pesos)
+}
+
 .evaluar_rent_adaptativa_entrega5 <- function(
     pred_internas, pred_externas, Y, entorno) {
-  p_internas <- .validar_predicciones_entrega5(pred_internas, 52L, "internas")
-  p_externas <- .validar_predicciones_entrega5(pred_externas, 120L, "externas")
   Y <- .eval_matrix(Y)
   if (nrow(Y) != 172L) {
     stop("Y debe contener 172 retornos para la trayectoria RENT.",
          call. = FALSE)
   }
+  rent_internas <- .calcular_pesos_rent_adaptativa_entrega5(
+    pred_internas, entorno, "internas"
+  )
+  rent_externas <- .calcular_pesos_rent_adaptativa_entrega5(
+    pred_externas, entorno, "externas"
+  )
 
   observacion <- seq.int(207L, 378L)
   ventana <- ifelse(observacion <= 258L, "interna", "externa")
-  probabilidad <- c(p_internas, p_externas)
-  gamma_U <- gamma_por_probabilidad_x3(probabilidad)
-  mu <- rbind(pred_internas$mu_hat, pred_externas$mu_hat)
-  Sigma <- array(NA_real_, c(5L, 5L, 172L))
-  Sigma[, , 1:52] <- pred_internas$Sigma_hat
-  Sigma[, , 53:172] <- pred_externas$Sigma_hat
-  pesos <- matrix(NA_real_, 172L, 5L,
-                  dimnames = list(NULL, paste0("peso_X", 1:5)))
-  retornos <- numeric(172L)
-  for (t in seq_len(172L)) {
-    w <- as.numeric(entorno$getAlphaU(mu[t, ], Sigma[, , t],
-                                      gamma_U = gamma_U[t]))
-    if (!isTRUE(getChecks(w))) {
-      stop("RENT adaptativa produjo pesos no factibles.", call. = FALSE)
-    }
-    pesos[t, ] <- w
-    retornos[t] <- sum(w * Y[t, ])
-  }
+  probabilidad <- c(
+    rent_internas$prob_favorable_X3,
+    rent_externas$prob_favorable_X3
+  )
+  gamma_U <- c(rent_internas$gamma_U, rent_externas$gamma_U)
+  pesos <- rbind(rent_internas$pesos, rent_externas$pesos)
+  colnames(pesos) <- paste0("peso_X", 1:5)
+  retornos <- rowSums(pesos * Y)
 
   gamma_diario <- data.frame(
     ventana = ventana,
@@ -214,3 +226,8 @@
     rent_adaptativa = rent_adaptativa
   )
 }
+
+.getPred_base_calibrado_entrega5 <- crear_predictor_calibrado_entrega5(
+  .entorno_local_entrega5()
+)
+getPred_base <- .getPred_base_calibrado_entrega5

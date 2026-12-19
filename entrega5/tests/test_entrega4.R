@@ -24,6 +24,42 @@ stopifnot(
   exists("crear_predictor_ewma_x4", mode = "function")
 )
 
+productos_ewma <- suavizar_producto_covarianza(
+  c(1, 2, -1), c(2, -1, 3), lambda = 0.5
+)
+varianza_ewma <- suavizar_varianza(c(2, 1, -2), lambda = 0.5)
+stopifnot(
+  isTRUE(all.equal(productos_ewma, -1.5, tolerance = 0)),
+  isTRUE(all.equal(varianza_ewma, 3.25, tolerance = 0)),
+  isTRUE(all.equal(
+    suavizar_producto_covarianza(2, -3, lambda = 0.5), -6,
+    tolerance = 0
+  )),
+  isTRUE(all.equal(suavizar_varianza(-3, lambda = 0.5), 9, tolerance = 0))
+)
+
+sigma_base_ewma <- diag(5L)
+productos_no_pd <- c(-1, 1, -1, 1)
+residuos_no_pd <- cbind(
+  X1 = 10 * productos_no_pd,
+  X2 = 0,
+  X3 = 0,
+  X4 = productos_no_pd,
+  X5 = 0
+)
+rownames(residuos_no_pd) <- paste0("t", seq_len(nrow(residuos_no_pd)))
+ajuste_pd <- construir_covarianza_ewma_x4(
+  sigma_base_ewma, residuos_no_pd, lambda = 0.5
+)
+stopifnot(
+  ajuste_pd$gamma > 0,
+  ajuste_pd$gamma < 1,
+  max(abs(ajuste_pd$Sigma - t(ajuste_pd$Sigma))) < 1e-14,
+  min(eigen(ajuste_pd$Sigma, symmetric = TRUE, only.values = TRUE)$values) >=
+    ajuste_pd$eigenvalue_floor * (1 - 1e-10),
+  isTRUE(tryCatch({ chol(ajuste_pd$Sigma); TRUE }, error = function(e) FALSE))
+)
+
 set.seed(20261218)
 activos <- paste0("X", 1:5)
 escalas <- c(0.012, 0.016, 0.010, 0.035, 0.018)
@@ -38,8 +74,83 @@ X_eval <- as.data.frame(
 )
 names(X_eval) <- activos
 
+cache_calls <- new.env(parent = emptyenv())
+cache_calls$calibration_rows <- integer()
+cache_calls$base_train_rows <- integer()
+cache_calls$base_past_rows <- integer()
+cache_calls$residual_history_rows <- integer()
+cache_calls$lambda_var <- numeric()
+cache_calls$lambda_cov <- numeric()
+entorno_cache <- list(
+  getPred_base = function(X_train, X_test_past = NULL) {
+    cache_calls$base_train_rows <- c(cache_calls$base_train_rows,
+                                     nrow(X_train))
+    cache_calls$base_past_rows <- c(
+      cache_calls$base_past_rows,
+      if (is.null(X_test_past)) 0L else nrow(X_test_past)
+    )
+    list(
+      mu_hat = setNames(rep(0, 5L), activos),
+      Sigma_hat = diag(5L),
+      prob_favorable_X3 = 0.4
+    )
+  },
+  extraer_residuos_e2 = function(Y) as.matrix(Y),
+  construir_covarianza_ewma_x4 = function(
+      Sigma_base, E, lambda, lambda_var = lambda) {
+    cache_calls$residual_history_rows <- c(
+      cache_calls$residual_history_rows, nrow(E)
+    )
+    cache_calls$lambda_var <- c(cache_calls$lambda_var, lambda_var)
+    cache_calls$lambda_cov <- c(cache_calls$lambda_cov, lambda)
+    list(Sigma = Sigma_base)
+  }
+)
+calibrador_cache <- function(X_train, entorno) {
+  cache_calls$calibration_rows <- c(cache_calls$calibration_rows,
+                                    nrow(X_train))
+  list(lambda_var_X4 = 0.8123, lambda_cov_X4 = 0.8765)
+}
+X_cache <- as.data.frame(matrix(seq_len(258L * 5L) / 10000, ncol = 5L))
+names(X_cache) <- activos
+X_cache_past <- as.data.frame(matrix(seq_len(2L * 5L) / 1000, ncol = 5L))
+names(X_cache_past) <- activos
+predictor_cache <- crear_predictor_calibrado_entrega5(
+  entorno_cache, calibrador = calibrador_cache
+)
+error_cache_corto <- try(
+  predictor_cache(X_cache[1:257, , drop = FALSE]), silent = TRUE
+)
+stopifnot(inherits(error_cache_corto, "try-error"))
+pred_cache <- predictor_cache(X_cache, X_cache_past)
+stopifnot(
+  identical(cache_calls$calibration_rows, 258L),
+  identical(cache_calls$residual_history_rows, 260L),
+  identical(tail(cache_calls$lambda_var, 1L), 0.8123),
+  identical(tail(cache_calls$lambda_cov, 1L), 0.8765)
+)
+pred_cache_past3 <- predictor_cache(
+  X_cache, rbind(X_cache_past, X_cache_past[1L, ])
+)
+X_cache_append <- rbind(X_cache, X_cache_past)
+pred_cache_append <- predictor_cache(X_cache_append)
+stopifnot(
+  identical(cache_calls$calibration_rows, 258L),
+  identical(tail(cache_calls$residual_history_rows, 2L), c(261L, 260L)),
+  identical(cache_calls$base_train_rows, c(258L, 258L, 260L)),
+  identical(cache_calls$base_past_rows, c(2L, 3L, 0L))
+)
+X_cache_changed <- X_cache
+X_cache_changed[1L, 1L] <- X_cache_changed[1L, 1L] + 0.1
+pred_cache_changed <- predictor_cache(X_cache_changed)
+stopifnot(identical(cache_calls$calibration_rows, c(258L, 258L)))
+error_getPred_corto <- try(
+  getPred_base(X_cache[1:257, , drop = FALSE]), silent = TRUE
+)
+stopifnot(inherits(error_getPred_corto, "try-error"))
+
 entorno <- list(
-  getPred_base = getPred_base,
+  getPred_base = .getPred_base_base,
   extraer_residuos_e2 = extraer_residuos_e2,
   construir_covarianza_ewma_x4 = construir_covarianza_ewma_x4
 )
@@ -98,7 +209,7 @@ stopifnot(
 no_x4 <- c(1L, 2L, 3L, 5L)
 for (i in seq_len(nrow(X_eval))) {
   past <- if (i == 1L) NULL else X_eval[seq_len(i - 1L), , drop = FALSE]
-  base <- getPred_base(X_train, past)
+  base <- .getPred_base_base(X_train, past)
   adaptada <- predictor(X_train, past)
   stopifnot(
     identical(adaptada$mu_hat, base$mu_hat),
@@ -109,24 +220,27 @@ for (i in seq_len(nrow(X_eval))) {
 }
 crear_resumen_regla <- function(log_crecimiento, max_drawdown, nll) {
   data.frame(
-    estrategia = c("MV", "LOG", "RENT"),
+    estrategia = "RENT",
     log_crecimiento = log_crecimiento,
     max_drawdown = max_drawdown,
-    NLL_interno = rep(nll, 3L)
+    NLL_interno = nll
   )
 }
+resumen_nll_solo_rent <- crear_resumen_regla(1, 0.3, 9)
+resumen_rmse_solo_rent <- crear_resumen_regla(0.9, 0.1, 1)
 stopifnot(
+  nrow(resumen_nll_solo_rent) == 1L,
+  identical(resumen_nll_solo_rent$estrategia, "RENT"),
   identical(.elegir_regla_cartera_entrega4(
-    crear_resumen_regla(c(1, 2, 3), rep(0.3, 3), 9),
-    crear_resumen_regla(c(0.9, 1.9, 2.9), rep(0.1, 3), 1)
+    resumen_nll_solo_rent, resumen_rmse_solo_rent
   ), "NLL"),
   identical(.elegir_regla_cartera_entrega4(
-    crear_resumen_regla(c(1, 2, 3), rep(0.3, 3), 9),
-    crear_resumen_regla(c(1, 2, 3), rep(0.1, 3), 1)
+    crear_resumen_regla(1, 0.3, 9),
+    crear_resumen_regla(1, 0.1, 1)
   ), "RMSE"),
   identical(.elegir_regla_cartera_entrega4(
-    crear_resumen_regla(c(1, 2, 3), rep(0.1, 3), 1),
-    crear_resumen_regla(c(1, 2, 3), rep(0.1, 3), 2)
+    crear_resumen_regla(1, 0.1, 1),
+    crear_resumen_regla(1, 0.1, 2)
   ), "NLL")
 )
 
@@ -252,12 +366,17 @@ pred_interna_fixture <- list(
   Sigma_hat = array(rep(diag(5L), 52L), c(5L, 5L, 52L)),
   prob_favorable_X3 = seq(0, 1, length.out = 52L)
 )
+llamadas_calibracion$gamma <- numeric()
 cartera_interna <- .evaluar_carteras_internas_entrega4(
   pred_interna_fixture, matrix(0.001, 52L, 5L), entorno_calibracion
 )
+gamma_interna_esperada <- 30 + 34 * pred_interna_fixture$prob_favorable_X3
 stopifnot(
-  identical(cartera_interna$retornos$observacion, rep(207:258, 3L)),
-  identical(cartera_interna$pesos$observacion, rep(207:258, 3L))
+  identical(cartera_interna$resumen$estrategia, "RENT"),
+  identical(cartera_interna$retornos$observacion, 207:258),
+  identical(cartera_interna$pesos$observacion, 207:258),
+  isTRUE(all.equal(llamadas_calibracion$gamma, gamma_interna_esperada,
+                   tolerance = 0))
 )
 
 pred_externa_fixture <- list(

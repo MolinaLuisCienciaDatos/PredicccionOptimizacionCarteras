@@ -48,11 +48,13 @@ suavizar_producto_covarianza <- function(x, y, lambda) {
     stop("lambda debe pertenecer a [0, 1).", call. = FALSE)
   }
   productos <- x * y
-  estado <- mean(productos)
-  for (producto in productos) {
-    estado <- lambda * estado + (1 - lambda) * producto
+  estado <- productos[[1L]]
+  if (length(productos) > 1L) {
+    for (i in 2:length(productos)) {
+      estado <- lambda * estado + (1 - lambda) * productos[i]
+    }
   }
-  estado
+  unname(estado)
 }
 
 .eigenvalue_min_ewma_x4 <- function(Sigma) {

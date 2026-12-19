@@ -20,10 +20,16 @@ local({
   informe_path <- file.path(salida, "informe_gamma_x3_z34.md")
   stopifnot(file.exists(informe_path))
   informe <- paste(readLines(informe_path, warn = FALSE), collapse = "\n")
-  stopifnot(grepl("0.9791", informe, fixed = TRUE))
-  stopifnot(grepl("0.9841", informe, fixed = TRUE))
+  lambdas_seleccionadas <- resultado$ajuste_lambda
+  stopifnot(grepl(sprintf("lambda_var_X4=%.4f",
+                          lambdas_seleccionadas$lambda_var_X4),
+                   informe, fixed = TRUE))
+  stopifnot(grepl(sprintf("lambda_cov_X4=%.7f",
+                          lambdas_seleccionadas$lambda_cov_X4),
+                   informe, fixed = TRUE))
   stopifnot(grepl("selección", informe, fixed = TRUE))
   stopifnot(grepl("gamma_t = 30 + 34 p_t", informe, fixed = TRUE))
+  stopifnot(grepl("únicamente RENT", informe, fixed = TRUE))
   stopifnot(!grepl("z=20|resultado_grid_gamma_z_0_50|barrido retrospectivo",
                    informe, ignore.case = TRUE))
   stopifnot(!grepl("gamma=50|gamma_50|semivarianza|downside",

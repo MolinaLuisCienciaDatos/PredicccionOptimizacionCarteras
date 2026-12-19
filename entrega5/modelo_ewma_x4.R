@@ -75,21 +75,17 @@ crear_predictor_ewma_x4 <- function(ajuste, entorno) {
     requeridas <- c(
       "estrategia", "log_crecimiento", "max_drawdown", "NLL_interno"
     )
-    if (!is.data.frame(resumen) || nrow(resumen) != 3L ||
+    if (!is.data.frame(resumen) || nrow(resumen) != 1L ||
         !all(requeridas %in% names(resumen)) ||
-        !identical(sort(as.character(resumen$estrategia)),
-                   c("LOG", "MV", "RENT")) ||
-        any(!is.finite(resumen$log_crecimiento)) ||
-        any(!is.finite(resumen$max_drawdown)) ||
-        any(!is.finite(resumen$NLL_interno)) ||
-        max(resumen$NLL_interno) - min(resumen$NLL_interno) > 1e-12) {
-      stop("Cada resumen debe contener MV, LOG y RENT con métricas finitas.",
+        !identical(as.character(resumen$estrategia), "RENT") ||
+        any(!is.finite(unlist(resumen[requeridas[-1L]], use.names = FALSE)))) {
+      stop("Cada resumen debe contener solo RENT con métricas finitas.",
            call. = FALSE)
     }
     c(
-      log_crecimiento = mean(resumen$log_crecimiento),
-      max_drawdown = mean(resumen$max_drawdown),
-      nll = mean(resumen$NLL_interno)
+      log_crecimiento = resumen$log_crecimiento[[1L]],
+      max_drawdown = resumen$max_drawdown[[1L]],
+      nll = resumen$NLL_interno[[1L]]
     )
   }
   nll <- evaluar(resumen_nll)
@@ -115,50 +111,39 @@ crear_predictor_ewma_x4 <- function(ajuste, entorno) {
     stop("Y debe contener exactamente 52 filas de selección interna.",
          call. = FALSE)
   }
-  optimizadores <- list(
-    MV = entorno$getAlphaMV,
-    LOG = entorno$getAlphaLog,
-    RENT = entorno$getAlphaU
+  rent <- .calcular_pesos_rent_adaptativa_entrega5(
+    pred, entorno, "internas"
   )
-  pesos <- lapply(optimizadores, function(optimizador) {
-    entorno$getAlpha_ts(pred$mu_hat, pred$Sigma_hat, optimizador)
-  })
+  pesos <- rent$pesos
+  colnames(pesos) <- paste0("X", 1:5)
   observacion <- seq.int(207L, 206L + nrow(Y))
   nll_interno <- .nll_multivariante_entrega4(pred, Y)
-  resumen <- do.call(rbind, lapply(names(pesos), function(estrategia) {
-    retornos <- rowSums(pesos[[estrategia]] * Y)
-    estadisticas <- entorno$resumenEstrategia(as.numeric(retornos))
-    data.frame(
-      estrategia = estrategia,
-      log_crecimiento = unname(estadisticas[["log_crecimiento"]]),
-      max_drawdown = unname(estadisticas[["max_drawdown"]]),
-      NLL_interno = nll_interno,
-      row.names = NULL,
-      stringsAsFactors = FALSE
-    )
-  }))
-  pesos_largos <- do.call(rbind, lapply(names(pesos), function(estrategia) {
-    w <- pesos[[estrategia]]
-    if (is.null(colnames(w))) colnames(w) <- paste0("X", 1:5)
-    data.frame(
-      estrategia = estrategia,
-      observacion = observacion,
-      w,
-      row.names = NULL,
-      check.names = FALSE
-    )
-  }))
-  retornos_diarios <- do.call(rbind, lapply(names(pesos), function(estrategia) {
-    data.frame(
-      estrategia = estrategia,
-      observacion = observacion,
-      retorno = rowSums(pesos[[estrategia]] * Y),
-      row.names = NULL,
-      stringsAsFactors = FALSE
-    )
-  }))
+  retornos <- rowSums(pesos * Y)
+  estadisticas <- entorno$resumenEstrategia(as.numeric(retornos))
+  resumen <- data.frame(
+    estrategia = "RENT",
+    log_crecimiento = unname(estadisticas[["log_crecimiento"]]),
+    max_drawdown = unname(estadisticas[["max_drawdown"]]),
+    NLL_interno = nll_interno,
+    stringsAsFactors = FALSE
+  )
+  pesos_largos <- data.frame(
+    estrategia = "RENT",
+    observacion = observacion,
+    pesos,
+    row.names = NULL,
+    check.names = FALSE
+  )
+  retornos_diarios <- data.frame(
+    estrategia = "RENT",
+    observacion = observacion,
+    retorno = retornos,
+    row.names = NULL,
+    stringsAsFactors = FALSE
+  )
   list(resumen = resumen, pesos = pesos_largos, retornos = retornos_diarios)
 }
+
 
 calibrar_modelo_ewma_x4 <- function(X_train, entorno) {
   X_train <- .eval_matrix(X_train)
@@ -249,4 +234,30 @@ calibrar_modelo_ewma_x4 <- function(X_train, entorno) {
     lambda_cov_X4 = elegido$lambda_cov_X4,
     carteras_internas = list(NLL = cartera_nll, RMSE = cartera_rmse)
   )
+}
+
+crear_predictor_calibrado_entrega5 <- function(
+    entorno, calibrador = calibrar_modelo_ewma_x4) {
+  cache <- new.env(parent = emptyenv())
+  cache$bloque_calibracion <- NULL
+  cache$predictor <- NULL
+
+  function(X_train, X_test_past = NULL) {
+    X_train <- .eval_matrix(X_train)
+    if (nrow(X_train) < 258L) {
+      stop("Se requieren al menos 258 filas para calibrar Entrega 5.",
+           call. = FALSE)
+    }
+    bloque <- X_train[seq_len(258L), , drop = FALSE]
+    if (is.null(cache$bloque_calibracion) ||
+        !identical(bloque, cache$bloque_calibracion)) {
+      ajuste <- calibrador(bloque, entorno)
+      cache$predictor <- crear_predictor_ewma_x4(ajuste, entorno)
+      cache$bloque_calibracion <- bloque
+    }
+    if (!is.null(X_test_past)) {
+      X_test_past <- .eval_matrix(X_test_past, vacio = TRUE)
+    }
+    cache$predictor(X_train, X_test_past)
+  }
 }

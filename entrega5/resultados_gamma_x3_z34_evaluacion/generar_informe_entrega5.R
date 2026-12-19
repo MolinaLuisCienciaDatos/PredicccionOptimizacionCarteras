@@ -295,7 +295,7 @@ generar_informe_entrega5 <- function(resultado, datos, directorio_salida) {
     "",
     "## Modelo y evaluación",
     "",
-    "EWMA actualiza la varianza de X4 y sus cuatro covarianzas cruzadas; las otras entradas siguen la matriz base. La calibración conserva los candidatos por NLL gaussiano multivariante y RMSE de varianza X4 y el procedimiento de selección existente; `gamma_t = 30 + 34 p_t` se aplica a la única cartera RENT evaluada aquí.",
+    "EWMA actualiza la varianza de X4 y sus cuatro covarianzas cruzadas; las otras entradas siguen la matriz base. La calibración mantiene candidatos por NLL gaussiano multivariante y RMSE de varianza X4; para cada candidato se evalúa únicamente RENT con `gamma_t = 30 + 34 p_t` y se selecciona por crecimiento logarítmico, luego máximo drawdown y NLL.",
     "",
     "Se usan las 378 filas originales con X1–X5: ajuste inicial en filas 1–206, selección interna en 207–258 y evaluación externa walk-forward en 259–378. La trayectoria completa concatena las ventanas interna y externa sin reiniciar la riqueza.",
     "",

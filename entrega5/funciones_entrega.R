@@ -238,9 +238,11 @@ ajustar_X3_local <- function(y, lambda = 0.93, n_inicio = 20) {
 
 # Suavizado exponencial simple de la varianza: s2_t = lambda s2_{t-1} + (1 - lambda) e_t^2
 suavizar_varianza <- function(e, lambda = 0.95) {
-  s2 <- mean(e^2)
-  for (x in e) s2 <- lambda * s2 + (1 - lambda) * x^2
-  s2
+  s2 <- e[1L]^2
+  if (length(e) > 1L) {
+    for (i in 2:length(e)) s2 <- lambda * s2 + (1 - lambda) * e[i]^2
+  }
+  unname(s2)
 }
 
 ## ---- x3-markov ----
@@ -408,7 +410,7 @@ prediccion_cartera <- function(X_train, X_test_past = NULL, p = 1,
 }
 
 # Función de entrega
-getPred_base <- function(X_train, X_test_past = NULL) {
+.getPred_base_base <- function(X_train, X_test_past = NULL) {
   pred_base <- prediccion_cartera(
     X_train, X_test_past, p = 1,
     lambda_X3 = 0.93, lambda_X4 = 0.95, x3 = "markov"
