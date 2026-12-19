@@ -1,0 +1,4 @@
+funciones_entrega.R              F1: MV=0.733 LOG=0.731 RENT=0.375  NLL5=-16.1701
+funciones_entrega.R              F2: MV=1.169 LOG=1.173 RENT=1.364  NLL5=-16.2331
+tests/funciones_entrega_ccc.R    F1: MV=0.733 LOG=0.731 RENT=0.375  NLL5=-16.1701
+tests/funciones_entrega_ccc.R    F2: MV=1.170 LOG=1.173 RENT=1.364  NLL5=-16.2415

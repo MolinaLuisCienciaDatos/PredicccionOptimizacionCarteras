@@ -1,0 +1,60 @@
+
+X1 AR(1) cortes:
+  k=0 BIC=-3541.1 cortes=
+  k=1 BIC=-3534.1 cortes=350
+  k=2 BIC=-3521.2 cortes=29,350
+  k=3 BIC=-3510.1 cortes=244,269,350
+  k=4 BIC=-3499.7 cortes=64,136,228,360
+  k=5 BIC=-3487.9 cortes=64,136,244,269,350
+X1 log(e^2) cortes (varianza):
+  k=0 BIC=569.1 cortes=
+  k=1 BIC=576.4 cortes=45
+  k=2 BIC=584.4 cortes=68,105
+  k=3 BIC=594.4 cortes=68,105,375
+  k=4 BIC=604.6 cortes=68,105,291,319
+  k=5 BIC=614.1 cortes=68,105,319,348,375
+
+X2 AR(1) cortes:
+  k=0 BIC=-3628.1 cortes=
+  k=1 BIC=-3617.8 cortes=73
+  k=2 BIC=-3608.4 cortes=244,269
+  k=3 BIC=-3601.9 cortes=73,244,269
+  k=4 BIC=-3595.4 cortes=73,245,270,297
+  k=5 BIC=-3584.1 cortes=73,140,245,270,297
+X2 log(e^2) cortes (varianza):
+  k=0 BIC=574.2 cortes=
+  k=1 BIC=577.8 cortes=32
+  k=2 BIC=585.0 cortes=32,365
+  k=3 BIC=592.4 cortes=32,104,137
+  k=4 BIC=600.0 cortes=32,182,207,365
+  k=5 BIC=608.8 cortes=32,104,182,207,365
+
+X4 AR(1) cortes:
+  k=0 BIC=-2265.5 cortes=
+  k=1 BIC=-2255.8 cortes=272
+  k=2 BIC=-2254.3 cortes=305,350
+  k=3 BIC=-2245.9 cortes=138,274,350
+  k=4 BIC=-2235.5 cortes=39,138,274,350
+  k=5 BIC=-2221.4 cortes=39,138,245,305,350
+X4 log(e^2) cortes (varianza):
+  k=0 BIC=659.3 cortes=
+  k=1 BIC=661.5 cortes=338
+  k=2 BIC=660.1 cortes=246,305
+  k=3 BIC=665.0 cortes=34,246,305
+  k=4 BIC=674.2 cortes=34,246,305,371
+  k=5 BIC=681.4 cortes=34,246,305,344,371
+
+X5 AR(1) cortes:
+  k=0 BIC=-3534.3 cortes=
+  k=1 BIC=-3530.4 cortes=357
+  k=2 BIC=-3522.8 cortes=272,357
+  k=3 BIC=-3513.5 cortes=221,272,357
+  k=4 BIC=-3501.5 cortes=211,236,273,357
+  k=5 BIC=-3490.6 cortes=95,120,212,272,357
+X5 log(e^2) cortes (varianza):
+  k=0 BIC=602.6 cortes=
+  k=1 BIC=610.5 cortes=344
+  k=2 BIC=616.0 cortes=296,343
+  k=3 BIC=625.6 cortes=296,343,370
+  k=4 BIC=634.0 cortes=195,220,296,343
+  k=5 BIC=643.6 cortes=195,220,296,343,370

@@ -1,0 +1,22 @@
+1) ACF de residuos (lags 1..30) con |rho| > 2/sqrt(n) en toda la muestra:
+  X1: 8(-0.11) 22(-0.14)
+  X2: 7(-0.11) 10(0.12) 17(-0.14) 22(-0.11)
+  X3: 10(0.14) 14(0.15) 22(-0.13)
+  X4: 6(-0.12)
+  X5: 
+2) ACF de residuos^2 (lags 1..10), toda la muestra:
+  X1: -0.01 -0.06 0.01 -0.01 -0.01 -0.04 -0.05 0.06 -0.02 -0.01  LBp=0.902
+  X2: -0.03 -0.02 0.02 0.03 -0.07 0.10 0.01 -0.07 0.02 -0.01  LBp=0.567
+  X3: 0.07 0.02 0.06 -0.02 -0.04 0.04 0.04 -0.05 -0.01 -0.01  LBp=0.776
+  X4: 0.13 0.11 0.17 -0.01 0.20 0.18 0.08 0.15 -0.00 0.05  LBp=0.000
+  X5: -0.06 -0.02 0.01 0.01 0.04 -0.01 -0.02 0.06 0.00 0.04  LBp=0.934
+3) Correlación residuo_t (fila) con transformaciones no lineales de X_{t-1} (columna), t-stat aprox:
+  pos: e3~pos5(2.7)
+4) Residuos por día de la semana (media, t):
+  X1 F-p=0.815
+  X2 F-p=0.887
+  X3 F-p=0.298
+  X4 F-p=0.212
+  X5 F-p=0.992
+5) Residuos frente a interacciones X_{t-1,i}*X_{t-1,k}:
+6) Residuos frente a medias móviles pasadas (5, 10, 20 días) de cada activo:

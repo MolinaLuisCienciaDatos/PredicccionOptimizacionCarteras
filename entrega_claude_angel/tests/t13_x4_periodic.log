@@ -1,0 +1,5 @@
+Observado MCO: gan= 0.0574  arg: 212 35.333 -0.002 0.286 0.232 
+Observado MCP-GARCH: gan= 0.0544  arg: 212 35.333 -0.003 0.272 0.24 
+Nula GARCH MCO: media 0.0241  p95 0.039  p-valor 0 
+Nula GARCH MCP: media 0.0224  p95 0.038  p-valor 0 
+Solo train (MCP): gan= 0.0609  arg: 256 10.667 0.001 0.219 0.251 

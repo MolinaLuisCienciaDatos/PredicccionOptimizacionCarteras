@@ -1,0 +1,11 @@
+(1) Máx. diferencia de utilidad MV frente a quadprog: 1.89e-16 
+(2) Mejora máxima encontrada alrededor del óptimo (debe ser ~0): Log 0  U 0 
+(3) Coinciden data.frame / matriz / partido: TRUE TRUE 
+    entrenamiento de 40 filas: OK, mu = -0.0082 -0.0042 0.0096 0.0117 0.0010
+    entrenamiento de 80 filas: OK, mu = -0.0028 -0.0052 -0.0042 0.0109 0.0077
+    entrenamiento de 138 filas: OK, mu = -0.0033 -0.0051 0.0010 0.0389 0.0045
+(4) Tiempo con 497 filas: 0.283 s
+    X3 al empezar la prueba: phi=0.746, duraciones completas=82,83,83, E[s]=0.979
+    X4: phi por régimen (alto, bajo) = 0.467 0.064  duraciones completas = 113 124 
+    Predicción para el día 379: mu = -0.0012 0.0013 0.0069 -1e-04 0.0034  sd = 0.009 0.008 0.0094 0.0579 0.0091 
+    Pesos día 379: MV 0 0 1 0 0 | Log 0 0 1 0 0 | U 0 0 1 0 0 

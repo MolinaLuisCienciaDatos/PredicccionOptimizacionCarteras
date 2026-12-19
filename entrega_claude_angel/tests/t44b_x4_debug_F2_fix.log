@@ -1,0 +1,13 @@
+t=240 phi=(0.43,-0.01) c=(0.0009,-0.0017) rachas=B12,A126,B100 completas=126 P(alto)=0.05 filtroMarkov=0.12
+t=250 phi=(0.43,0.00) c=(0.0009,-0.0006) rachas=B12,A125,B111 completas=125 P(alto)=0.14 filtroMarkov=0.20
+t=259 phi=(0.43,0.02) c=(0.0009,0.0003) rachas=B13,A124,B120 completas=124 P(alto)=0.44 filtroMarkov=0.31
+t=262 phi=(0.43,0.02) c=(0.0008,-0.0001) rachas=B13,A124,B123 completas=124 P(alto)=0.45 filtroMarkov=0.25
+t=266 phi=(0.43,0.02) c=(0.0008,-0.0002) rachas=B13,A124,B127 completas=124 P(alto)=0.57 filtroMarkov=0.25
+t=270 phi=(0.43,0.02) c=(0.0007,-0.0008) rachas=B13,A124,B131 completas=124 P(alto)=0.69 filtroMarkov=0.26
+t=275 phi=(0.43,0.03) c=(0.0007,-0.0005) rachas=B13,A124,B136 completas=124 P(alto)=0.80 filtroMarkov=0.27
+t=280 phi=(0.45,0.03) c=(-0.0008,-0.0008) rachas=B13,A124,B119,A22 completas=124,119 P(alto)=0.99 filtroMarkov=0.83
+t=290 phi=(0.44,0.03) c=(-0.0018,-0.0009) rachas=B14,A123,B116,A35 completas=123,116 P(alto)=0.96 filtroMarkov=0.82
+t=300 phi=(0.44,0.02) c=(-0.0019,-0.0007) rachas=B14,A123,B115,A46 completas=123,115 P(alto)=0.96 filtroMarkov=0.85
+t=330 phi=(0.47,0.04) c=(-0.0051,-0.0001) rachas=B16,A119,B120,A73 completas=119,120 P(alto)=0.95 filtroMarkov=0.87
+t=360 phi=(0.48,0.06) c=(-0.0064,-0.0000) rachas=B20,A113,B124,A101 completas=113,124 P(alto)=0.79 filtroMarkov=0.80
+t=379 phi=(0.47,0.06) c=(-0.0061,0.0004) rachas=B20,A113,B124,A117,B3 completas=113,124,117 P(alto)=0.18 filtroMarkov=0.49

@@ -1,0 +1,4 @@
+X5: LR=1.49  nula media=0.01 p95=0.16 p=0.00 | c=-6e-04/0.002 phi=0.39 | rachas: 257,120
+X1: LR=-0.00  nula media=0.35 p95=2.40 p=0.57 | c=-2e-04/-2e-04 phi=0.53 | rachas: 6,202,169
+X2: LR=-0.00  nula media=0.34 p95=2.61 p=0.80 | c=4e-04/4e-04 phi=0.61 | rachas: 66,148,69,7,87
+X4: LR=0.45  nula media=0.36 p95=2.46 p=0.23 | c=-0.0084/9e-04 phi=0.32 | rachas: 231,143,3

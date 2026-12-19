@@ -1,0 +1,10 @@
+X3 phi ganancia R2=0.5372 (P=168 fase=84 sq)  nula: media=0.0163 p95=0.0199  p-valor=0.00
+X3 c   ganancia R2=0.0386 (P=52 fase=19.5 sin)  nula: media=0.0203 p95=0.0271  p-valor=0.00
+X1 phi ganancia R2=0.0281 (P=216 fase=63 sq)  nula: media=0.0186 p95=0.0274  p-valor=0.07
+X1 c   ganancia R2=0.0216 (P=52 fase=15.1666666666667 sq)  nula: media=0.0233 p95=0.0351  p-valor=0.57
+X2 phi ganancia R2=0.0283 (P=168 fase=140 sq)  nula: media=0.0213 p95=0.0320  p-valor=0.17
+X2 c   ganancia R2=0.0401 (P=52 fase=13 sin)  nula: media=0.0256 p95=0.0370  p-valor=0.03
+X4 phi ganancia R2=0.0574 (P=212 fase=35.3333333333333 sq)  nula: media=0.0201 p95=0.0279  p-valor=0.00
+X4 c   ganancia R2=0.0233 (P=112 fase=14 sq)  nula: media=0.0211 p95=0.0333  p-valor=0.30
+X5 phi ganancia R2=0.0362 (P=132 fase=16.5 sq)  nula: media=0.0215 p95=0.0334  p-valor=0.03
+X5 c   ganancia R2=0.0201 (P=204 fase=68 sq)  nula: media=0.0249 p95=0.0410  p-valor=0.70

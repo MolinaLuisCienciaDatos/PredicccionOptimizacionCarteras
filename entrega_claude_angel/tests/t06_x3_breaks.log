@@ -1,0 +1,12 @@
+k=1 SSE=0.05939 BIC=-3271.3  cortes (día t del primer punto nuevo): 87
+   phi por segmento: 0.74 -0.11  c: 0.0017 -0.0038  longitudes: 85 292 
+k=2 SSE=0.04927 BIC=-3324.0  cortes (día t del primer punto nuevo): 87,167
+   phi por segmento: 0.74 -0.72 0.15  c: 0.0017 -5e-04 -0.0038  longitudes: 85 80 212 
+k=3 SSE=0.04443 BIC=-3345.1  cortes (día t del primer punto nuevo): 87,168,336
+   phi por segmento: 0.74 -0.72 -0.07 0.77  c: 0.0017 -5e-04 -0.0048 -0.001  longitudes: 85 81 168 43 
+k=4 SSE=0.03196 BIC=-3451.5  cortes (día t del primer punto nuevo): 87,168,251,336
+   phi por segmento: 0.74 -0.72 0.58 -0.71 0.77  c: 0.0017 -5e-04 -0.0034 -0.0016 -0.001  longitudes: 85 81 83 85 43 
+k=5 SSE=0.03115 BIC=-3443.3  cortes (día t del primer punto nuevo): 87,168,246,275,336
+   phi por segmento: 0.74 -0.72 0.55 -0.64 -0.76 0.77  c: 0.0017 -5e-04 -0.0041 0.0036 -0.0034 -0.001  longitudes: 85 81 78 29 61 43 
+k=6 SSE=0.03056 BIC=-3432.8  cortes (día t del primer punto nuevo): 87,168,193,246,275,336
+   phi por segmento: 0.74 -0.72 0.74 0.39 -0.64 -0.76 0.77  c: 0.0017 -5e-04 -0.0046 -0.0037 0.0036 -0.0034 -0.001  longitudes: 85 81 25 53 29 61 43 

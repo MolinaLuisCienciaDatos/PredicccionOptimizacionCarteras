@@ -1,0 +1,2 @@
+D1  log-crecimiento medio con momentos verdaderos, g = 0,1,2,3,30: 1.052 1.057 1.062 1.052 0.804  mediana cum: 1.53 1.59 1.69 1.69 1.16  P(>2.5): 0.29 0.27 0.27 0.27 0.04 
+D2  log-crecimiento medio con momentos verdaderos, g = 0,1,2,3,30: 1.216 1.218 1.22 1.223 0.946  mediana cum: 2.09 2.09 2.13 2.18 1.49  P(>2.5): 0.35 0.33 0.35 0.35 0.17 

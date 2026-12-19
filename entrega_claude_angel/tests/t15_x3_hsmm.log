@@ -1,0 +1,6 @@
+F1: R2 cal=0.475 nocal=0.459 entrega2=0.421 | corr cal=0.623 nocal=0.612 entrega2=0.589
+   P(+) con calendario (cada 5 días): 0.05 0.09 0.03 0.03 0.17 0.05 0.11 0.92 0.99 0.99 0.98 0.99 0.99 0.57 0.98 0.97 0.97 0.98 0.98 0.99 0.99 0.96 0.84 0.01 
+   Duración media estimada (cada 10 días): NA NA NA NA 83 83 83 83 83 83 83 83 
+F2: R2 cal=0.541 nocal=0.517 entrega2=0.525 | corr cal=0.731 nocal=0.714 entrega2=0.715
+   P(+) con calendario (cada 5 días): 0.06 0.01 0.01 0.01 0.02 0.01 0.01 0.03 0.01 0.03 0.62 0.01 0.01 0.01 0.06 0.28 0.97 0.99 0.99 0.98 0.97 0.97 0.99 0.98 
+   Duración media estimada (cada 10 días): 82.5 82.5 82.5 82.5 82.5 83 83 83 83 82.7 82.7 82.7 

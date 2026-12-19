@@ -1,0 +1,23 @@
+
+Inciso: MV 
+rendimiento_acumulado.378                     media                desviacion 
+              1.169017985               0.006536139               0.011316490 
+          log_crecimiento              max_drawdown 
+              0.774274523               0.043607574 
+
+Inciso: LOG 
+rendimiento_acumulado.378                     media                desviacion 
+              1.172940751               0.006552328               0.011412889 
+          log_crecimiento              max_drawdown 
+              0.776081435               0.043631819 
+
+Inciso: RENT 
+rendimiento_acumulado.378                     media                desviacion 
+              1.364239368               0.007493983               0.025042119 
+          log_crecimiento              max_drawdown 
+              0.860456350               0.110607649 
+   activo        RMSE         MAE         sesgo RMSE_media_train cobertura_95
+X1     X1 0.008759032 0.007230551  0.0008015382      0.011334661    0.9833333
+X2     X2 0.007376179 0.006081092 -0.0001438504      0.009453511    0.9833333
+X3     X3 0.009382540 0.007533253 -0.0013854328      0.013699609    0.9583333
+X4     X4 0.054320668

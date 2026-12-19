@@ -1,0 +1,4 @@
+B13,A124,B120 -> 124 (esperado 124)
+A10,B3,A100,B50 ->  (esperado vacío: A113 censurada)
+A50,B80,A4,B10,A90,B5 -> 94 90 (esperado 94,90 tras fundir A4: B94, luego A90)
+A85,B81,A83,B85,A43 -> 81 83 85 (esperado 81,83,85)

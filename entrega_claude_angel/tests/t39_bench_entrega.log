@@ -1,0 +1,22 @@
+
+===== Variante D1  ( 17.9 min) =====
+          pred      opt logcum_media cum_mediana  P_2.5 uMV_x1e4 uLog_x1e4
+1 claude_angel       MV        0.808        1.23 0.0208    54.12    53.973
+2 claude_angel      LOG        0.811        1.23 0.0208    54.04    53.907
+3 claude_angel        U        1.042        1.84 0.1667     2.51     5.151
+4 claude_angel U_e2_g50        0.770        1.14 0.0208    53.85    53.657
+5     entrega2       MV        0.815        1.23 0.0208    53.09    52.969
+6     entrega2      LOG        0.817        1.23 0.0208    52.98    52.876
+7     entrega2        U        1.041        1.64 0.2083    -2.41     0.399
+8     entrega2 U_e2_g50        0.770        1.13 0.0208    53.14    52.960
+
+===== Variante D2  ( 18.5 min) =====
+          pred      opt logcum_media cum_mediana  P_2.5 uMV_x1e4 uLog_x1e4
+1 claude_angel       MV        0.849        1.37 0.0000    57.23     57.08
+2 claude_angel      LOG        0.854        1.38 0.0000    57.26     57.12
+3 claude_angel        U        1.077        1.89 0.3333    11.45     13.72
+4 claude_angel U_e2_g50        0.798        1.24 0.0000    56.01     55.81
+5     entrega2       MV        0.843        1.36 0.0000    54.23     54.10
+6     entrega2      LOG        0.847        1.36 0.0208    54.12     54.01
+7     entrega2        U        1.063        1.89 0.3542    -9.98     -7.56
+8     entrega2 U_e2_g50        0.790        1.22 0.0000    54.29     54.10

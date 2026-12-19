@@ -1,0 +1,24 @@
+lambda=0.90: e4 ~ sd_ewma  coef=0.263 t=1.26 | e4 ~ |e4_{t-1}| t=0.46
+lambda=0.94: e4 ~ sd_ewma  coef=0.388 t=1.58 | e4 ~ |e4_{t-1}| t=0.46
+lambda=0.97: e4 ~ sd_ewma  coef=0.722 t=2.16 | e4 ~ |e4_{t-1}| t=0.46
+GARCH(1,1) X4: 6e-05 0.05948 0.91651 
+GARCH(1,1) X1: 6e-05 0 0.20626
+GARCH(1,1) X2: 6e-05 0 0.08961
+GARCH(1,1) X3: 4e-05 0.08889 0.46643
+GARCH(1,1) X5: 7e-05 0 0.18122
+Warning messages:
+1: In garch(E[2:n, j], order = c(1, 1), trace = FALSE) :
+  singular information
+2: In garch(E[2:n, j], order = c(1, 1), trace = FALSE) :
+  singular information
+3: In garch(E[2:n, j], order = c(1, 1), trace = FALSE) :
+  singular information
+
+Argmax in-sample, validación. Veces elegido y log-crecimiento aportado por activo:
+              [,1]    [,2]    [,3]    [,4]    [,5]
+veces      19.0000 29.0000 30.0000 19.0000 23.0000
+logcrec     0.1290  0.2480  0.2190  0.2570  0.0260
+media_real  0.0068  0.0086  0.0074  0.0156  0.0012
+media_pred  0.0052  0.0068  0.0091  0.0200  0.0034
+Total: 1.40676 
+Oráculo elige: 28 23 18 27 24 
