@@ -1,4 +1,6 @@
-# Informe de Entrega5: EWMA-X4 y RENT adaptativa z=34
+# Experimento histórico: EWMA-X4 y RENT adaptativa z=34
+
+Estos resultados no corresponden al código final ni al contrato de RENT del evaluador oficial. Véase [el informe de la tercera entrega](../informe_entrega5.pdf).
 
 ## Resumen ejecutivo
 
@@ -80,5 +82,4 @@ Los pesos medios ocultan cambios diarios; la figura muestra su trayectoria. No s
 - `resultado_completo.rds`: predicciones, covarianzas, pesos, retornos y calibración.
 - `metricas_prediccion_interna_externa.csv` y `metricas_covarianza_interna_externa.csv`: métricas por ventana.
 - `graficos/`: siete figuras PNG enlazadas desde este informe.
-- `generar_informe_entrega5.R`: generador reproducible desde la raíz de `entrega5/`.
 
