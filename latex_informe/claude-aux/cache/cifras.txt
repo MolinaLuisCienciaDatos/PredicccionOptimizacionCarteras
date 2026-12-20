@@ -1,0 +1,112 @@
+== Exploratorio (ajuste 1-258) ==
+Ljung-Box (10 retardos), p:
+      X1       X2       X3       X4       X5 
+2.23e-14 0.00e+00 0.00e+00 4.01e-04 1.27e-05 
+ANOVA de Welch por día de la semana, p:
+   X1    X2    X3    X4    X5 
+0.706 0.815 0.972 0.142 0.755 
+Curtosis en exceso:
+   X1    X2    X3    X4    X5 
+-0.01 -0.15 -0.39 -0.28 -0.22 
+Obs. con |z| > 3 (esperado normal:  0.7 ):
+X1 X2 X3 X4 X5 
+ 0  1  0  0  1 
+Correlación contemporánea:
+      X1   X2   X3   X4    X5
+X1  1.00 0.69 0.15 0.37 -0.14
+X2  0.69 1.00 0.31 0.18  0.30
+X3  0.15 0.31 1.00 0.35  0.14
+X4  0.37 0.18 0.35 1.00  0.40
+X5 -0.14 0.30 0.14 0.40  1.00
+Autocorrelación orden 1:
+  X1   X2   X3   X4   X5 
+0.47 0.60 0.24 0.25 0.36 
+F de añadir el retardo 2 al VAR(1), por ecuación:
+    [,1]   [,2]    [,3]   [,4]   [,5]
+F 0.6924 1.6510 22.6702 0.9220 1.3968
+p 0.6297 0.1472  0.0000 0.4672 0.2260
+F de los retardos cruzados (VAR(1) frente a AR(1)), por ecuación:
+    [,1]   [,2]   [,3]   [,4]   [,5]
+F 0.4664 0.5019 2.0364 1.1642 0.3343
+p 0.7604 0.7344 0.0899 0.3271 0.8548
+Orden del VAR (AIC/BIC, muestra común):
+  p       AIC       BIC
+1 0 -44.35338 -44.28375
+2 1 -45.26122 -44.84343
+3 2 -45.72250 -44.95654
+4 3 -45.61276 -44.49863
+5 4 -45.47932 -44.01703
+Volatilidad móvil 40 (%), rango en ajuste y valor final:
+         X1   X2   X3   X4   X5
+min_aj 0.81 0.65 0.88 3.51 0.70
+max_aj 1.25 1.32 1.70 5.80 1.13
+fin_aj 1.15 1.25 1.13 3.87 1.00
+fin    1.10 0.78 1.51 7.70 1.16
+Autocorrelación móvil 40: rango y media (ajuste):
+        X1   X2    X3    X4    X5
+      0.19 0.16 -0.77 -0.17 -0.07
+      0.78 0.71  0.81  0.58  0.58
+media 0.46 0.49  0.13  0.22  0.32
+
+== VAR(1) frente a AR(1) en validación (RMSE %, mismo esquema a un paso) ==
+            X1     X2    X3    X4    X5
+VAR1     0.876  0.738 1.421 5.559 0.966
+AR1      0.878  0.744 1.415 5.499 0.959
+dif_rel -0.246 -0.838 0.404 1.083 0.769
+
+== X3: regímenes ==
+x3_ajuste : phi = -0.721 0.712  const = 0.000247 -0.00087  P diag = 0.9845 0.9855  dur = 82 82  inicio (sesión) = 86 168 250 
+x3_total : phi = -0.734 0.728  const = -0.000872 -0.000692  P diag = 0.9842 0.9873  dur = 82 83 83  inicio (sesión) = 86 168 251 334 
+RMSE X3 (%):
+           Media histórica VAR(1) AR(2) con φ1 local Markov Markov + duración
+validacion           1.369  1.421              1.071  0.974             0.955
+foldA                1.337  1.279              1.070  1.003             0.995
+
+== Covarianza X4 ==
+$lambda_var_X4
+[1] 0.9791
+
+$lambda_cov_X4
+[1] 0.9814935
+
+$regla
+[1] "NLL"
+
+     log_crecimiento max_drawdown       nll
+NLL        0.2359271   0.03458612 -16.36247
+RMSE       0.2359271   0.03458612 -16.36247
+NLL calibración: base -16.28498  EWMA -16.36247 
+alpha (control PD) en validación: min 1 
+NLL media validación base / EWMA: -15.98738 -15.96771 
+sigma EWMA X4 (%): inicio 7.200216  fin ajuste 4.084514  min 3.282926  fin 6.117679  constante 4.859319 
+
+== Carteras en validación ==
+              rendimiento_acumulado   media desviacion log_crecimiento
+MV                           1.1444  0.0064     0.0117          0.7628
+Log                          1.1464  0.0065     0.0118          0.7638
+RENT                         1.3728  0.0073     0.0152          0.8641
+Pesos iguales               -0.3969 -0.0041     0.0156         -0.5057
+              max_drawdown
+MV                  0.0469
+Log                 0.0475
+RENT                0.0420
+Pesos iguales       0.4945
+Máx. diferencia de pesos MV-Log: 0.01609667 
+Peso medio en X4:
+           MV           Log          RENT Pesos iguales 
+       0.0251        0.0257        0.0280        0.2000 
+Rendimiento de X4 en validación (acumulado): -0.908151 
+Nº medio de activos con peso > 1 %:
+           MV           Log          RENT Pesos iguales 
+     1.375000      1.366667      2.225000      5.000000 
+Media diaria prevista media (cartera MV): 0.006490986 
+Criterios inciso 3:
+           criterio      rent      caida        vol peso_max_medio
+1      Máxima media 1.3272486 0.13914680 0.02745959      1.0000000
+2          MV γ = 2 1.1844572 0.10800827 0.02448765      0.9873878
+3          MV γ = 5 1.2467471 0.10113899 0.02324516      0.9741941
+4         MV γ = 10 1.2349063 0.08977273 0.01956824      0.9475390
+5         MV γ = 30 1.1443700 0.04685924 0.01165820      0.9150854
+6   Sharpe sin tope 1.4574639 0.04277331 0.01575153      0.8640553
+7 Sharpe, tope 60 % 0.7217108 0.05440363 0.01251411      0.5907573
+8 Sharpe, tope 95 % 1.3728491 0.04204164 0.01520597      0.8369893
