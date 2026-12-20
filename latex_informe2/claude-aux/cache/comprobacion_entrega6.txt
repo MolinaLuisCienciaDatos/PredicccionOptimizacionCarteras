@@ -1,0 +1,33 @@
+== Predicciones idénticas (mismo getPred): TRUE 
+
+== Resumen en validación, entrega2 ==
+     rendimiento_acumulado      media desviacion log_crecimiento max_drawdown
+MV                 1.11851 0.00633325  0.0108152        0.750711    0.0436260
+LOG                1.11908 0.00633593  0.0108523        0.750984    0.0436503
+RENT               1.07519 0.00615340  0.0101627        0.730054    0.0422618
+
+== Resumen en validación, entrega6 ==
+     rendimiento_acumulado      media desviacion log_crecimiento max_drawdown
+MV                 1.11851 0.00633325  0.0108152        0.750711    0.0436260
+LOG                1.11908 0.00633593  0.0108523        0.750984    0.0436503
+RENT               1.07519 0.00615340  0.0101627        0.730054    0.0422618
+
+== Diferencia máxima de pesos (entrega6 - entrega2) ==
+          MV          LOG         RENT 
+3.219647e-15 2.331468e-15 5.050306e-08 
+
+== Diferencia de rentabilidad acumulada (entrega6 - entrega2) ==
+           MV           LOG          RENT 
+ 0.000000e+00  4.440892e-16 -4.670042e-12 
+
+== Utilidad MV prevista media (gamma = 30) ==
+   entrega2    entrega6 
+0.005055352 0.005055352 
+
+== Casos degenerados ==
+nula            entrega2  MV: ERROR: Lapack routine dgesv: system is exactly singular: U[2,2] = 0
+nula            entrega6  MV: 0 1 0 0 0
+singular        entrega2  MV: ERROR: system is computationally singular: reciprocal condition number = 7.94118e-18
+singular        entrega6  MV: 0 1 0 0 0
+escala_pequena  entrega2  MV: 0 1 0 0 0
+escala_pequena  entrega6  MV: 0 1 0 0 0
