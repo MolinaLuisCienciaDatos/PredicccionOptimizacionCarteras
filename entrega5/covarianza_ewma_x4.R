@@ -1,42 +1,3 @@
-.activos_ewma_x4 <- paste0("X", 1:5)
-.pares_ewma_x4 <- c("X1-X4", "X2-X4", "X3-X4", "X4-X4", "X4-X5")
-
-extraer_residuos_e2 <- function(Y) {
-  if (is.data.frame(Y) && all(.activos_ewma_x4 %in% names(Y))) {
-    Y <- Y[.activos_ewma_x4]
-  }
-  Y <- as.matrix(Y)
-  if (!is.numeric(Y) || ncol(Y) != 5L || nrow(Y) < 4L ||
-      any(!is.finite(Y))) {
-    stop("Y debe ser una matriz finita N x 5 de rendimientos.", call. = FALSE)
-  }
-  if (is.null(colnames(Y))) colnames(Y) <- .activos_ewma_x4
-  if (!identical(colnames(Y), .activos_ewma_x4)) {
-    if (!setequal(colnames(Y), .activos_ewma_x4)) {
-      stop("Y debe tener las columnas X1-X5 en orden conocido.", call. = FALSE)
-    }
-    Y <- Y[, .activos_ewma_x4, drop = FALSE]
-  }
-
-  modelo <- ajustar_VAR(Y, p = 1L)
-  E <- modelo$residuos
-  r3 <- tryCatch(x3_markov(Y), error = function(e) NULL)
-  if (!is.null(r3) &&
-      !all(is.finite(c(r3$pred, r3$var_pred, r3$res)) & r3$var_pred > 0)) {
-    r3 <- NULL
-  }
-  if (!is.null(r3)) {
-    k <- min(nrow(E), length(r3$res))
-    E[(nrow(E) - k + 1L):nrow(E), 3L] <- tail(r3$res, k)
-  } else {
-    x3 <- ajustar_X3_local(Y[, 3L], lambda = 0.93)
-    k <- min(nrow(E), length(x3$residuos))
-    E[(nrow(E) - k + 1L):nrow(E), 3L] <- tail(x3$residuos, k)
-    E <- E[stats::complete.cases(E), , drop = FALSE]
-  }
-  E
-}
-
 suavizar_producto_covarianza <- function(x, y, lambda) {
   if (!is.numeric(x) || !is.numeric(y) || length(x) != length(y) ||
       !length(x) || any(!is.finite(x)) || any(!is.finite(y))) {
@@ -48,11 +9,13 @@ suavizar_producto_covarianza <- function(x, y, lambda) {
     stop("lambda debe pertenecer a [0, 1).", call. = FALSE)
   }
   productos <- x * y
-  estado <- mean(productos)
-  for (producto in productos) {
-    estado <- lambda * estado + (1 - lambda) * producto
+  estado <- productos[[1L]]
+  if (length(productos) > 1L) {
+    for (i in 2:length(productos)) {
+      estado <- lambda * estado + (1 - lambda) * productos[i]
+    }
   }
-  estado
+  unname(estado)
 }
 
 .eigenvalue_min_ewma_x4 <- function(Sigma) {
@@ -152,3 +115,103 @@ construir_covarianza_ewma_x4 <- function(Sigma_base, E, lambda,
     eigenvalue_floor = eigenvalue_floor
   )
 }
+
+
+## ---- calibracion-ewma-x4 ----
+.matriz_activos_entrega5 <- function(x, vacio = FALSE) {
+  activos <- paste0("X", 1:5)
+  if (all(activos %in% colnames(x))) x <- x[, activos, drop = FALSE]
+  if (vacio && identical(dim(x), c(0L, 5L))) {
+    return(matrix(numeric(), 0L, 5L, dimnames = list(NULL, activos)))
+  }
+  x <- as.matrix(x)
+  if (!is.numeric(x) || ncol(x) != 5L || (!vacio && !nrow(x)) ||
+      any(!is.finite(x))) {
+    stop("Se requiere una matriz numérica finita con cinco activos.", call. = FALSE)
+  }
+  dimnames(x) <- list(NULL, activos)
+  x
+}
+
+.prediccion_ewma_entrega5 <- function(Y, ajuste) {
+  base <- .predecir_base_entrega5(Y)
+  Sigma <- construir_covarianza_ewma_x4(
+    base$Sigma_hat, base$residuos,
+    lambda = ajuste$lambda_cov_X4, lambda_var = ajuste$lambda_var_X4
+  )$Sigma
+  list(mu_hat = base$mu_hat, Sigma_hat = Sigma)
+}
+
+.nll_multivariante_entrega5 <- function(Sigma, errores) {
+  mean(vapply(seq_len(nrow(errores)), function(t) {
+    U <- chol(Sigma[, , t])
+    z <- backsolve(U, errores[t, ], transpose = TRUE)
+    0.5 * (5 * log(2 * pi) + 2 * sum(log(diag(U))) + sum(z^2))
+  }, numeric(1L)))
+}
+
+.calibrar_ewma_entrega5 <- function(Y, seleccion) {
+  bases <- lapply(seleccion, function(t) {
+    .predecir_base_entrega5(Y[seq_len(t - 1L), , drop = FALSE])
+  })
+  medias <- t(vapply(bases, `[[`, numeric(5L), "mu_hat"))
+  observados <- Y[seleccion, , drop = FALSE]
+  errores <- observados - medias
+  covarianzas <- function(lambda_var, lambda_cov) {
+    S <- array(NA_real_, c(5L, 5L, length(bases)))
+    for (t in seq_along(bases)) {
+      base <- bases[[t]]
+      S[, , t] <- construir_covarianza_ewma_x4(
+        base$Sigma_hat, base$residuos, lambda = lambda_cov, lambda_var = lambda_var
+      )$Sigma
+    }
+    S
+  }
+
+  rejilla <- seq(0.80, 0.999, length.out = 41L)
+  perfil <- lapply(rejilla, function(lambda_var) {
+    ajuste_cov <- stats::optimize(function(lambda_cov) {
+      .nll_multivariante_entrega5(covarianzas(lambda_var, lambda_cov), errores)
+    }, interval = c(0.80, 0.999))
+    S <- covarianzas(lambda_var, ajuste_cov$minimum)
+    list(lambda_var_X4 = lambda_var, lambda_cov_X4 = ajuste_cov$minimum,
+         nll = ajuste_cov$objective, rmse_X4 = sqrt(mean((S[4L, 4L, ] - errores[, 4L]^2)^2)),
+         Sigma = S)
+  })
+
+  candidatos <- list(
+    NLL = perfil[[which.min(vapply(perfil, `[[`, numeric(1L), "nll"))]],
+    RMSE = perfil[[which.min(vapply(perfil, `[[`, numeric(1L), "rmse_X4"))]]
+  )
+  resumen <- do.call(rbind, lapply(candidatos, function(candidato) {
+    r <- vapply(seq_along(seleccion), function(t) {
+      sum(.optimizar_log_adaptativo_x3(medias[t, ], candidato$Sigma[, , t]) * observados[t, ])
+    }, numeric(1L))
+    riqueza <- c(1, cumprod(1 + r))
+    data.frame(log_crecimiento = sum(log1p(r)),
+               max_drawdown = max(1 - riqueza / cummax(riqueza)), nll = candidato$nll)
+  }))
+  i <- with(resumen, order(-log_crecimiento, max_drawdown, nll)[1L])
+  elegido <- candidatos[[i]]
+  elegido$Sigma <- NULL
+  c(elegido, list(regla = names(candidatos)[i], candidatos = resumen,
+                  filas_calibracion = seleccion))
+}
+
+.ajuste_ewma_entrega5 <- local({
+  entrenamiento <- ajuste <- NULL
+  function(X_train) {
+    if (!identical(X_train, entrenamiento)) {
+      n <- nrow(X_train)
+      inicio <- n - as.integer(round(0.20 * n))
+      # El ajuste inicial necesita al menos seis residuos conjuntos incluso
+      # cuando X3 recurre al AR(2) y descarta sus primeros 20 residuos.
+      if (inicio < 28L) {
+        stop("Se requieren al menos 35 filas para calibrar Entrega 5.", call. = FALSE)
+      }
+      ajuste <<- .calibrar_ewma_entrega5(X_train, seq.int(inicio + 1L, n))
+      entrenamiento <<- X_train
+    }
+    ajuste
+  }
+})

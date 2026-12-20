@@ -3,15 +3,12 @@
 # Estadística y Optimización · Máster en Ciencia de Datos · 2026-2027
 #
 # Fichero de entrega. Funciones requeridas [enunciado, p. 2]:
-#   getPred_base(X_train, X_test_past = NULL) -> list(mu_hat, Sigma_hat)
+#   getPred(X_train, X_test_past = NULL) -> list(mu_hat, Sigma_hat)
 #   getAlphaMV(mu, Sigma), getAlphaLog(mu, Sigma)
 #   utilidadU(w, mu, Sigma), getAlphaU(mu, Sigma)
-# Solo usa R base y 'stats'. Entrega 3 conserva las medias y optimizadores de
-# Entrega 2, y sustituye la varianza X4 y sus cuatro covarianzas cruzadas por
-# el suavizado EWMA directo con lambda = 0.99.
-# Los comentarios '## ---- nombre ----' marcan los bloques del código.
+# Solo usa R base y 'stats'.
 # =============================================================================
-source("covarianzas_ewma_x4.R")
+source("covarianza_ewma_x4.R", local = TRUE)
 
 
 ## ---- funciones-objetivo ----
@@ -65,6 +62,12 @@ hess_U_log <- function(w, mu, Sigma, gamma = 30) {
 # si traza = TRUE, las iteraciones.
 asm_qp <- function(Q, q, A, a, B, b, x0, tol = 1e-12, max_iter = 200,
                    traza = FALSE) {
+  # Equilibrar el bloque objetivo frente a restricciones de escala uno.
+  # No cambia el minimizador; se restituyen las unidades de los multiplicadores.
+  escala <- max(abs(Q), abs(q))
+  if (escala == 0) escala <- 1
+  Q <- Q / escala
+  q <- q / escala
   n <- length(x0)
   r <- nrow(A)
   x <- x0
@@ -77,8 +80,8 @@ asm_qp <- function(Q, q, A, a, B, b, x0, tol = 1e-12, max_iter = 200,
     K  <- rbind(cbind(Q, t(C)), cbind(C, matrix(0, nc, nc)))   # [T10, diap. 18]
     sol <- solve(K, c(-v, rep(0, nc)))
     d      <- sol[1:n]
-    mu_eq  <- sol[n + seq_len(r)]
-    lambda <- sol[n + r + seq_along(W)]
+    mu_eq  <- escala * sol[n + seq_len(r)]
+    lambda <- escala * sol[n + r + seq_along(W)]
     if (traza) iters[[length(iters) + 1]] <-
       list(k = k, x = x, activas = W, d = d, mu = mu_eq, lambda = lambda)
 
@@ -118,6 +121,12 @@ limpiar_pesos <- function(w) {
 
 
 ## ---- getAlphaMV ----
+# Sin covarianza, MV y Log se maximizan en el activo de mayor media.
+.pesos_sin_riesgo <- function(mu) {
+  w <- numeric(length(mu))
+  w[which.max(mu)] <- 1
+  w
+}
 # Inciso 1: max U_MV con gamma = 30  <=>  QP con Q = 30 Sigma, q = -mu.
 getAlphaMV <- function(mu, Sigma) {
   gamma <- 30
@@ -125,7 +134,8 @@ getAlphaMV <- function(mu, Sigma) {
   Sigma <- as.matrix(Sigma)
   n     <- length(mu)
   Q     <- gamma * (Sigma + t(Sigma)) / 2
-  Q     <- Q + diag(1e-12 * max(diag(Q)), n)   # salvaguarda si Sigma es singular
+  if (!any(Q != 0)) return(.pesos_sin_riesgo(mu))
+  Q     <- Q + diag(1e-12 * max(abs(Q), abs(mu)), n)
   sol   <- qp_simplex(Q, -mu)
   limpiar_pesos(sol$x)
 }
@@ -168,13 +178,12 @@ sqp_simplex <- function(f, grad, hess, w0, tol = 1e-12, max_iter = 100,
 }
 
 
-## ---- getAlphaLog ----
-# Inciso 2: max U_Log con gamma = 30, por SQP con hessiano exacto.
-# Punto inicial: la solución MV, casi óptima para Log (Paso 1, apartado 1.10).
-getAlphaLog <- function(mu, Sigma) {
-  gamma <- 30
+## ---- optimización-log ----
+# SQP con hessiano exacto, inicializado en la solución MV.
+.optimizar_log_entrega5 <- function(mu, Sigma, gamma) {
   mu    <- as.numeric(mu)
   Sigma <- as.matrix(Sigma)
+  if (!any(Sigma != 0)) return(.pesos_sin_riesgo(mu))
   Sigma <- (Sigma + t(Sigma)) / 2
   f  <- function(w) -U_log(w, mu, Sigma, gamma)
   gr <- function(w) -grad_U_log(w, mu, Sigma, gamma)
@@ -182,8 +191,11 @@ getAlphaLog <- function(mu, Sigma) {
   sqp_simplex(f, gr, he, w0 = getAlphaMV(mu, Sigma))$w
 }
 
+# Inciso 2: utilidad Log con gamma fijo.
+getAlphaLog <- function(mu, Sigma) .optimizar_log_entrega5(mu, Sigma, gamma = 30)
 
-## ---- getPred_base ----
+
+## ---- predictor-base ----
 # Predicción a un paso de la media y la covarianza condicionales.
 #  * Media: VAR(1) por mínimos cuadrados [ST, diap. 113] para X1, X2, X4 y X5.
 #    X3: ecuación del VAR(1) en la que la constante y el coeficiente de X3_{t-1}
@@ -238,9 +250,11 @@ ajustar_X3_local <- function(y, lambda = 0.93, n_inicio = 20) {
 
 # Suavizado exponencial simple de la varianza: s2_t = lambda s2_{t-1} + (1 - lambda) e_t^2
 suavizar_varianza <- function(e, lambda = 0.95) {
-  s2 <- mean(e^2)
-  for (x in e) s2 <- lambda * s2 + (1 - lambda) * x^2
-  s2
+  s2 <- e[1L]^2
+  if (length(e) > 1L) {
+    for (i in 2:length(e)) s2 <- lambda * s2 + (1 - lambda) * e[i]^2
+  }
+  unname(s2)
 }
 
 ## ---- x3-markov ----
@@ -292,18 +306,6 @@ ms_em <- function(y, Z, cambia, arranques, K = 2, max_iter = 200, tol = 1e-7, su
   fits[[which.max(sapply(fits, `[[`, "ll"))]]
 
 }
-.prob_favorable_x3 <- function(probabilidades, medias_estado) {
-  if (!is.numeric(probabilidades) || length(probabilidades) != 2L ||
-      any(!is.finite(probabilidades)) || any(probabilidades < 0) ||
-      any(probabilidades > 1) || abs(sum(probabilidades) - 1) > 1e-8 ||
-      !is.numeric(medias_estado) || length(medias_estado) != 2L ||
-      any(!is.finite(medias_estado))) {
-    stop("Probabilidades o medias de los estados X3 invalidas.")
-  }
-  tol <- 1e-12 * max(1, max(abs(medias_estado)))
-  if (abs(diff(medias_estado)) <= tol) return(0.5)
-  unname(probabilidades[which.max(medias_estado)])
-}
 
 # X3: ecuación del VAR(1) con constante y phi1 (coeficiente de X3_{t-1}) que cambian
 # entre 2 regímenes. Probabilidad de los regímenes de mañana:
@@ -313,9 +315,9 @@ ms_em <- function(y, Z, cambia, arranques, K = 2, max_iter = 200, tol = 1e-7, su
 #    régimen actual y D una normal discretizada con la media y la desviación típica
 #    (al menos sd_min) de las duraciones completadas; se limita a h_max. Si el
 #    régimen actual dura ya más que la media + 3 desviaciones, se vuelve a Markov.
-# Devuelve la media, varianza y errores predictivos de X3, más la probabilidad
-# del estado con mayor media condicional a un paso.
-x3_markov <- function(Y, sd_min = 3, h_max = 0.8) {
+# Devuelve la media, varianza y errores predictivos de X3.
+# El diagnóstico opcional etiqueta el estado con mayor media pronosticada.
+x3_markov <- function(Y, sd_min = 3, h_max = 0.8, informar_estado = FALSE) {
   n <- nrow(Y)
   Z <- cbind(1, Y[1:(n - 1), , drop = FALSE]); y <- Y[2:n, 3]; z_sig <- c(1, Y[n, ])
   cambia <- c(TRUE, FALSE, FALSE, TRUE, FALSE, FALSE)    # constante y X3_{t-1}
@@ -340,49 +342,34 @@ x3_markov <- function(Y, sd_min = 3, h_max = 0.8) {
   }
   pn <- drop(fit$filt[m, ] %*% Pn)
   mk <- drop(z_sig %*% fit$B); mu <- sum(pn * mk)
-  list(
+  salida <- list(
     pred = mu,
     var_pred = fit$sig[1]^2 + sum(pn * (mk - mu)^2),
-    res = y - rowSums(fit$pred * (Z %*% fit$B)),
-    prob_favorable_X3 = .prob_favorable_x3(pn, mk)
+    res = y - rowSums(fit$pred * (Z %*% fit$B))
   )
+  if (informar_estado) {
+    empate <- abs(diff(mk)) <= 1e-12 * max(1, max(abs(mk)))
+    salida$prob_favorable <- if (empate) 0.5 else unname(pn[which.max(mk)])
+  }
+  salida
 }
 
-# Versión parametrizada. x3 = "markov": modelo de regímenes (por defecto);
-# x3 = "local": modelo de la entrega anterior. lambda_X4 = NA: varianza de X4 constante.
-prediccion_cartera <- function(X_train, X_test_past = NULL, p = 1,
-                               lambda_X3 = 0.93, lambda_X4 = 0.95, x3 = "markov") {
-  activos <- paste0("X", 1:5)
-  a_matriz <- function(x) {
-    if (is.null(x)) return(NULL)
-    if (is.data.frame(x) && all(activos %in% names(x))) x <- x[activos]
-    x <- as.matrix(x)
-    if (nrow(x) == 0) return(NULL)
-    storage.mode(x) <- "double"
-    x
-  }
-  Y <- rbind(a_matriz(X_train), a_matriz(X_test_past))
-  colnames(Y) <- activos
-
-  # Media
-  modelo <- ajustar_VAR(Y, p)
+.predecir_base_entrega5 <- function(Y) {
+  activos <- colnames(Y)
+  modelo <- ajustar_VAR(Y)
   E      <- modelo$residuos
   mu     <- modelo$pred
-  prob_favorable_X3 <- NA_real_
-  r3 <- if (x3 == "markov") tryCatch(x3_markov(Y), error = function(e) NULL) else NULL
+  r3 <- tryCatch(x3_markov(Y), error = function(e) NULL)
   if (!is.null(r3) &&
-      (!all(is.finite(c(r3$pred, r3$var_pred, r3$res)) & r3$var_pred > 0) ||
-       !is.finite(r3$prob_favorable_X3) ||
-       r3$prob_favorable_X3 < 0 || r3$prob_favorable_X3 > 1)) {
+      (!all(is.finite(c(r3$pred, r3$var_pred, r3$res))) || r3$var_pred <= 0)) {
     r3 <- NULL
   }
   if (!is.null(r3)) {
-    prob_favorable_X3 <- r3$prob_favorable_X3
     mu[3] <- r3$pred
     k <- min(nrow(E), length(r3$res))
     E[(nrow(E) - k + 1):nrow(E), 3] <- tail(r3$res, k)
-  } else if (!is.na(lambda_X3)) {                       # respaldo: modelo anterior
-    x3l <- ajustar_X3_local(Y[, 3], lambda_X3)
+  } else {
+    x3l <- ajustar_X3_local(Y[, 3L])
     mu[3] <- x3l$pred
     k <- min(nrow(E), length(x3l$residuos))
     E[(nrow(E) - k + 1):nrow(E), 3] <- tail(x3l$residuos, k)
@@ -394,7 +381,6 @@ prediccion_cartera <- function(X_train, X_test_past = NULL, p = 1,
   S  <- crossprod(Ec) / nrow(Ec)
   R  <- cov2cor(S)
   s  <- sqrt(diag(S))
-  if (!is.na(lambda_X4)) s[4] <- sqrt(suavizar_varianza(E[, 4], lambda_X4))
   if (!is.null(r3)) s[3] <- sqrt(r3$var_pred)
   Sigma <- diag(s) %*% R %*% diag(s)
   Sigma <- (Sigma + t(Sigma)) / 2
@@ -403,61 +389,125 @@ prediccion_cartera <- function(X_train, X_test_past = NULL, p = 1,
   list(
     mu_hat = setNames(as.numeric(mu), activos),
     Sigma_hat = Sigma,
-    prob_favorable_X3 = prob_favorable_X3
+    residuos = E
   )
 }
 
-# Función de entrega
-getPred_base <- function(X_train, X_test_past = NULL) {
-  pred_base <- prediccion_cartera(
-    X_train, X_test_past, p = 1,
-    lambda_X3 = 0.93, lambda_X4 = 0.95, x3 = "markov"
-  )
-  Y <- X_train
-  if (!is.null(X_test_past) && nrow(X_test_past) > 0L) {
-    Y <- rbind(Y, X_test_past)
+# Predicción compartida por MV, Log y RENT.
+getPred <- function(X_train, X_test_past = NULL) {
+  X_train <- .matriz_activos_entrega5(X_train)
+  ajuste <- .ajuste_ewma_entrega5(X_train)
+  Y <- if (is.null(X_test_past)) X_train else {
+    past <- .matriz_activos_entrega5(X_test_past, vacio = TRUE)
+    if (nrow(past)) rbind(X_train, past) else X_train
   }
-  activos <- paste0("X", 1:5)
-  if (is.data.frame(Y) && all(activos %in% names(Y))) Y <- Y[activos]
-  Y <- as.matrix(Y)
-  colnames(Y) <- activos
-
-  Sigma_ewma <- construir_covarianza_ewma_x4(
-    pred_base$Sigma_hat, extraer_residuos_e2(Y), lambda = 0.99
-  )$Sigma
-  list(
-    mu_hat = pred_base$mu_hat,
-    Sigma_hat = Sigma_ewma,
-    prob_favorable_X3 = pred_base$prob_favorable_X3
-  )
+  .prediccion_ewma_entrega5(Y, ajuste)
 }
 
-## ---- utilidadU ----
-# Inciso 3: utilidad logarítmica penalizada; gamma_U controla la aversión al riesgo.
-# El valor predeterminado 50 conserva el comportamiento actual de RENT.
-utilidadU <- function(w, mu, Sigma, gamma_U = 50) {
-  a <- 1 + sum(w * mu)
-  if (a <= 0) return(-Inf)
-  v <- drop(crossprod(w, Sigma %*% w))
-  log(a) - gamma_U * v / (2 * a^2)
+## ---- criterio-calibracion-ewma ----
+# Criterio histórico de calibración del predictor común, independiente de RENT.
+.gamma_log_adaptativa_x3 <- function(mu, Sigma) {
+  v3 <- Sigma[3L, 3L]
+  p <- if (v3 > 0) stats::pnorm(mu[3L] / sqrt(v3)) else as.numeric(mu[3L] > 0)
+  30 + 34 * p
+}
+
+.optimizar_log_adaptativo_x3 <- function(mu, Sigma) {
+  .optimizar_log_entrega5(mu, Sigma, gamma = .gamma_log_adaptativa_x3(mu, Sigma))
 }
 
 
-## ---- getAlphaU ----
-# Maximiza utilidadU por SQP. Gradiente y hessiano por diferencias centradas,
-# para que getAlphaU optimice exactamente la función utilidadU definida arriba.
-getAlphaU <- function(mu, Sigma, gamma_U = 50) {
-  mu    <- as.numeric(mu)
-  Sigma <- as.matrix(Sigma)
-  Sigma <- (Sigma + t(Sigma)) / 2
-  n <- length(mu)
-  f <- function(w) -utilidadU(w, mu, Sigma, gamma_U = gamma_U)
-  h <- 1e-5
-  E <- diag(h, n)
-  gr <- function(w) vapply(1:n, function(i) (f(w + E[, i]) - f(w - E[, i])) / (2 * h), 0)
-  he <- function(w) {
-    H <- sapply(1:n, function(i) (gr(w + E[, i]) - gr(w - E[, i])) / (2 * h))
-    (H + t(H)) / 2
+## ---- rent-sharpe ----
+# Inciso 3: Sharpe previsto con tasa libre de riesgo cero y sin cortos.
+.tope_peso_rent <- 0.95
+
+utilidad_sharpe_rent <- function(w, mu, Sigma, tasa_libre_riesgo = 0) {
+  (sum(w * mu) - tasa_libre_riesgo) / sqrt(drop(crossprod(w, Sigma %*% w)))
+}
+
+crear_optimizador_sharpe <- function(n) {
+  soportes <- unlist(lapply(2:n, function(k) combn(n, k, simplify = FALSE)), recursive = FALSE)
+  function(mu, Sigma) {
+    en_vertices <- mu / sqrt(diag(Sigma))
+    mejor <- max(en_vertices)
+    w <- numeric(n)
+    w[which.max(en_vertices)] <- 1
+    # Con medias no positivas, algún vértice maximiza el cociente por la
+    # desigualdad triangular de la norma de riesgo.
+    if (mejor <= 0) return(w)
+    # En el interior de cada cara con Sharpe positivo, el óptimo cumple
+    # w proporcional a Sigma_A^{-1} mu_A. Las fronteras tienen su propia cara.
+    for (i in soportes) {
+      x <- solve(Sigma[i, i, drop = FALSE], mu[i])
+      if (any(x <= 0)) next
+      valor <- sqrt(sum(x * mu[i]))
+      if (valor > mejor) {
+        w[] <- 0
+        w[i] <- x / sum(x)
+        mejor <- valor
+      }
+    }
+    w
   }
-  sqp_simplex(f, gr, he, w0 = getAlphaMV(mu, Sigma), tol = 1e-10)$w
+}
+
+optimizar_sharpe_rent <- crear_optimizador_sharpe(5L)
+
+crear_optimizador_sharpe_con_tope <- function(tope) {
+  stopifnot(tope > 0.50, tope < 1)
+  # Solo un activo puede alcanzar el tope. Fijarlo deja un símplex para
+  # el capital restante; cada columna de T es uno de sus vértices.
+  caras <- lapply(1:5, function(j) {
+    T <- (1 - tope) * diag(5L)[, -j, drop = FALSE]
+    T[j, ] <- tope
+    T
+  })
+  optimizar_cara <- crear_optimizador_sharpe(4L)
+
+  function(mu, Sigma, libre = optimizar_sharpe_rent(mu, Sigma)) {
+    if (max(libre) <= tope) return(libre)
+    # Si el óptimo libre no es factible, basta recorrer las caras saturadas:
+    # con Sharpe positivo, el segmento al óptimo libre mejora un punto sin
+    # tope activo; con Sharpe no positivo basta un vértice.
+    mejor <- -Inf
+    for (T in caras) {
+      y <- optimizar_cara(drop(crossprod(T, mu)), crossprod(T, Sigma %*% T))
+      w <- drop(T %*% y)
+      valor <- utilidad_sharpe_rent(w, mu, Sigma)
+      if (valor > mejor) {
+        mejor <- valor
+        cartera <- w
+      }
+    }
+    cartera
+  }
+}
+
+.optimizar_sharpe_entrega5 <- crear_optimizador_sharpe_con_tope(.tope_peso_rent)
+
+# El evaluador también admite matrices semidefinidas. Se comparte la misma
+# regularización entre cálculo de utilidad y optimización en ese caso.
+.covarianza_sharpe_entrega5 <- function(Sigma) {
+  S <- (Sigma + t(Sigma)) / 2
+  if (!is.null(tryCatch(chol(S), error = function(e) NULL))) return(S)
+  menor <- min(eigen(S, symmetric = TRUE, only.values = TRUE)$values)
+  diag(S) <- diag(S) + max(0, -menor) + 1e-10 * max(abs(S))
+  S
+}
+
+utilidadU <- function(w, mu, Sigma) {
+  if (any(w > .tope_peso_rent + 1e-12)) return(-Inf)
+  tasa_libre_riesgo <- 0
+  if (!any(Sigma != 0)) return(sum(w * mu) - tasa_libre_riesgo)
+  utilidad_sharpe_rent(w, mu, .covarianza_sharpe_entrega5(Sigma), tasa_libre_riesgo)
+}
+
+getAlphaU <- function(mu, Sigma) {
+  if (!any(Sigma != 0)) {
+    # Sin riesgo en ningún activo, se maximiza la media con el mismo tope.
+    w <- numeric(length(mu))
+    w[order(mu, decreasing = TRUE)[1:2]] <- c(.tope_peso_rent, 1 - .tope_peso_rent)
+    return(w)
+  }
+  .optimizar_sharpe_entrega5(mu, .covarianza_sharpe_entrega5(Sigma))
 }

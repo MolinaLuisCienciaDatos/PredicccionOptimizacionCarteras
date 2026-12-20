@@ -51,16 +51,12 @@ getPred_ts <- function(Xtrain,Xtest,getPredFunc) {
   H<-nrow(Xtest)
   mu<-matrix(NA_real_,H,5,dimnames=list(NULL,colnames(Xtrain)))
   Sigma<-array(NA_real_,c(5,5,H))
-  prob_favorable_X3<-rep(NA_real_,H)
   for(h in seq_len(H)) {
     pr<-getPredFunc(Xtrain,Xtest[seq_len(h-1L),,drop=FALSE])
     .eval_moments(pr$mu_hat,pr$Sigma_hat)
     mu[h,]<-pr$mu_hat;Sigma[,,h]<-pr$Sigma_hat
-    p<-pr$prob_favorable_X3
-    if(is.numeric(p)&&length(p)==1L&&is.finite(p)&&p>=0&&p<=1)
-      prob_favorable_X3[h]<-p
   }
-  list(mu_hat=mu,Sigma_hat=Sigma,prob_favorable_X3=prob_favorable_X3)
+  list(mu_hat=mu,Sigma_hat=Sigma)
 }
 
 #' Ejecuta un optimizador y valida los pesos devueltos.
