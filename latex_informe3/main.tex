@@ -1,0 +1,336 @@
+\documentclass[10pt,a4paper]{article}
+
+% ---------------------------------------------------------------------------
+% Paquetes
+% ---------------------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{babel}
+\babelprovide[import,main]{spanish}   % usa los patrones de guionado si están instalados
+\setlocalecaption{spanish}{table}{Tabla}
+\usepackage[a4paper,left=1.8cm,right=1.8cm,top=1.5cm,bottom=1.7cm,footskip=0.8cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[font=small,labelfont=bf,skip=3pt,labelsep=period]{caption}
+\usepackage{xcolor}
+\usepackage[shortlabels]{enumitem}
+\usepackage[compact]{titlesec}
+\usepackage{wrapfig}
+\usepackage[hidelinks]{hyperref}
+
+\DeclareUnicodeCharacter{2212}{\ensuremath{-}}   % signo menos de las tablas generadas en R
+\graphicspath{{claude-aux/figuras/}}
+
+% ---------------------------------------------------------------------------
+% Formato
+% ---------------------------------------------------------------------------
+\definecolor{acento}{HTML}{1B4F8C}
+\titleformat{\section}{\large\bfseries\color{acento}}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{7pt}{3pt}
+\titlespacing*{\subsection}{0pt}{5pt}{2pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\setlist{nosep,leftmargin=1.3em}
+\setlength{\emergencystretch}{2em}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\setlength{\abovedisplayskip}{4pt}
+\setlength{\belowdisplayskip}{4pt}
+\setlength{\abovedisplayshortskip}{2pt}
+\setlength{\belowdisplayshortskip}{2pt}
+\renewcommand{\floatpagefraction}{0.9}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\textfraction}{0.08}
+
+\newcommand{\fn}[1]{\texttt{#1}}          % nombres de funciones del código entregado
+\newcommand{\dec}[2]{#1{,}#2}             % decimales con coma en modo matemático
+
+\hyphenation{co-va-rian-za co-va-rian-zas pro-ba-bi-li-dad pro-ba-bi-li-da-des
+  ren-ta-bi-li-dad op-ti-mi-za-dor op-ti-mi-za-do-res ver-o-si-mi-li-tud
+  va-li-da-ción ca-li-bra-ción en-tre-na-mien-to pre-dic-ción pre-dic-cio-nes
+  au-to-co-rre-la-ción vo-la-ti-li-dad re-gí-me-nes ré-gi-men ex-po-nen-cial
+  es-ti-ma-ción co-rre-la-cio-nes mo-vi-mien-to con-di-cio-nes res-tric-cio-nes
+  ma-xi-mi-zar mi-ni-mi-zan-do pro-gra-ma-ción cua-drá-ti-ca se-cuen-cial
+  ac-ti-vos se-sio-nes ob-ser-va-dos re-sul-ta-dos dis-tri-bu-ción in-cer-ti-dum-bre
+  di-ver-si-fi-ca-ción sua-vi-za-do sua-vi-za-da}
+
+% ---------------------------------------------------------------------------
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries Predicción y optimización de carteras}\\[3pt]
+  {\large Informe de la tercera entrega}\\[5pt]
+  Ángel Lapeña López \quad·\quad Luís Molina Villar \quad·\quad
+  Javier Rodríguez Jiménez \quad·\quad Rubén Sánchez Munuera\\[2pt]
+  {\small\color{black!70} Estadística y Optimización · Máster en Ciencia de Datos · Curso 2026--2027}
+\end{center}
+\vspace{-2pt}
+
+\noindent\colorbox{acento!7}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\small
+\textbf{Resumen.} La solución usa una única función de predicción, \fn{getPred}, que estima la
+media y la covarianza del rendimiento del día siguiente de X1--X5, y tres optimizadores que
+convierten esos momentos en pesos no negativos que suman uno. La media combina un VAR(1) con un
+modelo de dos regímenes para X3 cuya probabilidad de cambio depende de la duración del régimen; la
+covarianza parte de la correlación de los residuos y deja que la varianza de X4 evolucione con un
+suavizado exponencial. MV se resuelve por programación cuadrática con conjuntos activos y Log por
+programación cuadrática secuencial; el tercer inciso maximiza una utilidad media-varianza con
+una aversión al riesgo algo mayor ($\gamma_U=35$). En la validación
+(sesiones 259--378) las tres carteras ganan entre un 111\,\% y un 112\,\%, frente al $-40$\,\% de
+la cartera de pesos iguales.}}
+
+% ===========================================================================
+\section{Datos y análisis exploratorio}
+
+Se dispone de 378 sesiones de rendimientos diarios simulados de cinco activos, expresados en
+fracción. Todas las decisiones se han tomado con el esquema de validación del enunciado: los
+modelos se ajustan con las sesiones 1--258 y se predicen a un paso las 120 siguientes, revelando
+cada día el rendimiento observado, igual que \fn{getPred\_ts} en el evaluador. El análisis
+exploratorio usa solo el periodo de ajuste. No hay datos ausentes, tendencia ni efecto del día de
+la semana (ANOVA de Welch, $p\ge\dec{0}{14}$), y las colas son normales (curtosis en exceso entre
+$-\dec{0}{39}$ y $-\dec{0}{01}$; dos valores con $|z|>3$ entre 1290). La Figura~\ref{fig:eda}
+recoge los cuatro rasgos que determinan el diseño de la predicción:
+
+\begin{enumerate}[label=\textbf{R\arabic*.}, leftmargin=2.2em]
+  \item \textbf{Los activos se mueven juntos el mismo día} (Fig.~\ref{fig:eda}a): hay
+  correlaciones de hasta \dec{0}{69} (X1--X2) y \dec{0}{40} (X4--X5). El riesgo de una cartera
+  depende de toda la matriz, por lo que $\hat\Sigma$ debe ser completa y no diagonal.
+  \item \textbf{El rendimiento de ayer informa sobre el de hoy} (Fig.~\ref{fig:eda}b): la
+  autocorrelación de orden 1 va de \dec{0}{24} a \dec{0}{60} y el contraste de Ljung--Box rechaza
+  el ruido blanco en los cinco activos ($p<\dec{0}{001}$). Añadir un segundo retardo solo es
+  significativo en la ecuación de X3 ($F=\dec{22}{7}$, $p<\dec{0}{001}$; en el resto,
+  $p>\dec{0}{14}$): basta un retardo.
+  \item \textbf{X3 alterna dos dinámicas opuestas} (Fig.~\ref{fig:eda}c): su autocorrelación en
+  ventanas de 40 sesiones salta por tramos entre $+\dec{0}{8}$ y $-\dec{0}{8}$, mientras que la del
+  resto se mantiene positiva. Un coeficiente fijo promediaría ambas dinámicas (su media en el ajuste
+  es solo \dec{0}{13}).
+  \item \textbf{X4 es mucho más volátil y su volatilidad cambia} (Fig.~\ref{fig:eda}d): oscila
+  entre el \dec{3}{5}\,\% y el \dec{5}{8}\,\% diario durante el ajuste y llega al \dec{7}{7}\,\% al
+  final de la validación, frente al \dec{0}{7}--\dec{1}{7}\,\% del resto.
+\end{enumerate}
+
+\begin{figure}[h!]
+  \centering
+  \includegraphics[width=\linewidth]{fig1_exploratorio.pdf}
+  \caption{Rasgos de los datos que guían \fn{getPred}. (a)~Correlación entre activos en la misma
+  sesión y (b)~con la sesión anterior (fila: hoy; columna: ayer; en negrita, fuera de la banda del
+  95\,\%), ambas en el periodo de ajuste. (c)~Autocorrelación de orden 1 y (d)~volatilidad en
+  ventanas móviles de 40 sesiones: se resalta el activo singular y se sombrea la validación.}
+  \label{fig:eda}
+\end{figure}
+
+% ===========================================================================
+\section{Predicción común: \texorpdfstring{\texttt{getPred}}{getPred}}
+
+\fn{getPred(X\_train, X\_test\_past)} une el entrenamiento con los rendimientos de prueba ya
+revelados y vuelve a estimar todos los modelos en cada llamada, de modo que cada sesión observada
+entra en el pronóstico siguiente. Devuelve la media prevista $\hat\mu$ y la covarianza $\hat\Sigma$
+del día siguiente, que comparten los tres incisos. Solo usa R base y \fn{stats}.
+
+\subsection{Media de X1, X2, X4 y X5: VAR(1)}
+
+Se estima por mínimos cuadrados, ecuación a ecuación, un VAR(1) con constante: cada rendimiento se
+explica por los cinco rendimientos de la sesión anterior (\fn{ajustar\_VAR}). El orden 1 se deduce
+de R2 y R3. El VAR(1) contiene como caso particular cinco AR(1) separados: si los retardos cruzados
+no aportan, sus coeficientes se estiman próximos a cero. En validación ambos modelos dan
+prácticamente el mismo error (el RMSE difiere menos de un 1,1\,\% en cada activo), por lo que se ha
+mantenido el más general, que además produce de una vez los residuos conjuntos que necesita la
+covarianza.
+
+\subsection{Media y varianza de X3: dos regímenes con duración}
+
+Para X3 se conserva la ecuación del VAR(1), pero la constante y el coeficiente de su propio
+retardo cambian según un estado oculto $S_t\in\{1,2\}$ (\fn{x3\_markov}):
+\[
+  Y_{3,t}=a_{S_t}+\phi_{S_t}\,Y_{3,t-1}+\textstyle\sum_{j\neq3} b_j\,Y_{j,t-1}+\varepsilon_t,
+  \qquad \varepsilon_t\sim N(0,\sigma^2).
+\]
+Los $b_j$ y $\sigma^2$ son comunes a ambos regímenes. El modelo se estima con el algoritmo EM
+(filtro de Hamilton y suavizado de Kim) desde dos arranques deterministas y se conserva el de mayor
+verosimilitud. Los regímenes que encuentra son casi simétricos, $\phi\approx+\dec{0}{73}$ (rachas)
+y $\phi\approx-\dec{0}{73}$ (el signo alterna cada sesión), y coinciden con los tramos de R3
+(Fig.~\ref{fig:x3}a).
+
+\textbf{Probabilidad de cambio según la duración.} Una cadena de Markov supone una probabilidad de
+cambio constante (\dec{1}{3}--\dec{1}{6}\,\% diario) y, por tanto, duraciones muy dispersas. Sin
+embargo, los regímenes observados duran casi exactamente lo mismo: 82, 83 y 83 sesiones. Por ello,
+para el día siguiente se ajusta una normal discretizada a las duraciones ya completadas (con
+desviación típica mínima de 3 sesiones) y se usa la probabilidad de que el régimen termine mañana
+dado que ya dura $d$ sesiones, $h(d)=P(D=d\mid D\ge d)$, limitada a \dec{0}{8}
+(Fig.~\ref{fig:x3}b). Si aún no hay duraciones completas o $d$ supera la media en más de tres
+desviaciones, se usa la matriz de Markov estimada.
+
+\textbf{Predicción.} Con la probabilidad $p_k$ de estar mañana en cada régimen (las probabilidades
+filtradas de hoy, propagadas con $h$) y la media condicionada a cada régimen, $m_k$:
+\[
+  \hat\mu_3=\textstyle\sum_k p_k\,m_k,\qquad
+  \hat v_3=\sigma^2+\textstyle\sum_k p_k\,(m_k-\hat\mu_3)^2 .
+\]
+El segundo término añade el riesgo de no saber en qué régimen se estará: cerca de un cambio la
+media prevista se acerca a cero y la varianza crece, y los optimizadores reducen solos el peso de
+X3. En validación, el RMSE de X3 baja de \dec{1}{37}\,\% (media histórica) a \dec{0}{95}\,\%
+(Fig.~\ref{fig:x3}c), por debajo del AR(2) con coeficiente local de entregas anteriores
+(\dec{1}{07}\,\%). Ese AR(2), con $\phi_1$ estimado por mínimos cuadrados ponderados (factor
+\dec{0}{93} por sesión de antigüedad), se mantiene como respaldo si el EM fallase.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig2_x3_regimenes.pdf}
+  \caption{Modelo de regímenes de X3. (a)~Rendimientos y régimen más probable, estimado con las
+  378 sesiones como en la prueba oficial; la flecha marca el cambio que anticipa la duración media.
+  (b)~Probabilidad de cambiar de régimen al día siguiente: constante en la cadena de Markov y
+  concentrada en torno a 83 sesiones con la corrección por duración. (c)~RMSE de la media prevista
+  de X3 en validación con modelos alternativos.}
+  \label{fig:x3}
+\end{figure}
+
+\subsection{Covarianza: correlación de residuos y varianza suavizada de X4}
+
+\textbf{Matriz base.} Se calcula la matriz de correlaciones $R$ de los residuos de las cinco
+ecuaciones (los de X3, del modelo de regímenes) y se reescala con una desviación típica por activo,
+$\hat\Sigma=\mathrm{diag}(s)\,R\,\mathrm{diag}(s)$ (Fig.~\ref{fig:cov}a). Así se recoge el
+co-movimiento de R1 con una única estimación estable de las correlaciones, y la matriz es
+semidefinida positiva por construcción. En general $s_i$ es la desviación típica de los residuos;
+para X3 se usa $\sqrt{\hat v_3}$.
+
+\textbf{Varianza suavizada de X4.} Por R4, la escala de X4 se actualiza con un suavizado
+exponencial de sus residuos al cuadrado (\fn{suavizar\_varianza}),
+$s^2_{4,t}=\lambda\,s^2_{4,t-1}+(1-\lambda)\,e^2_{4,t}$ con $\lambda=\dec{0}{95}$, que arranca en
+la media de los $e^2_4$ y recorre todo el historial. La estimación baja y sube con la volatilidad
+reciente (Fig.~\ref{fig:cov}b) y, al multiplicar la correlación, ajusta también las cuatro
+covarianzas de X4, sin añadir un modelo de volatilidad a activos que no lo necesitan. En validación,
+cualquier $\lambda$ entre \dec{0}{85} y \dec{0}{95} reduce con claridad la NLL gaussiana frente a
+la varianza constante ($-\dec{16}{21}$ frente a $-\dec{15}{99}$), y las diferencias dentro de ese
+intervalo son mínimas ($\le \dec{0}{02}$; Fig.~\ref{fig:cov}c). Se mantiene $\lambda=\dec{0}{95}$
+(semivida de unas 14 sesiones), el valor más suave de esa zona plana. En pruebas previas del equipo,
+un GARCH(1,1) o ventanas fijas de 20--40 sesiones no mejoraron la verosimilitud de este suavizado.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig3_covarianza.pdf}
+  \caption{Covarianza prevista. (a)~Origen de cada celda de $\hat\Sigma$. (b)~Residuos de X4 y su
+  volatilidad suavizada con $\lambda=\dec{0}{95}$, frente a la volatilidad constante. (c)~NLL
+  gaussiana media de las predicciones en validación según el $\lambda$ del suavizado de X4; la
+  línea discontinua corresponde a la varianza constante.}
+  \label{fig:cov}
+\end{figure}
+
+\subsection{Calidad de la predicción en validación}
+
+\begin{wraptable}{r}{0.52\linewidth}
+  \vspace{-12pt}
+  \centering\small
+  \caption{Predicción a un paso en validación.}
+  \label{tab:pred}
+  \input{claude-aux/figuras/tabla_prediccion.tex}
+  \vspace{-10pt}
+\end{wraptable}
+Las medias previstas reducen el error cuadrático frente a la media histórica del ajuste entre un
+16\,\% (X4) y un 51\,\% (X3), y los intervalos normales al 95\,\% cubren entre el 88\,\% y el
+98\,\% de los rendimientos (Tabla~\ref{tab:pred}). La cobertura de X4 es la más baja porque su
+volatilidad casi se duplica al final de la validación; el suavizado la recoge, pero con cierto
+retraso.
+
+% ===========================================================================
+\section{Optimizadores}
+
+Los tres optimizadores reciben $(\hat\mu,\hat\Sigma)$ y devuelven cinco pesos $w_i\ge0$ con
+$\sum_i w_i=1$. Con $m=w^\top\hat\mu$ y $v=w^\top\hat\Sigma w$ como media y varianza previstas de la
+cartera:
+
+\subsection{\texorpdfstring{\texttt{getAlphaMV}}{getAlphaMV}: programación cuadrática por conjuntos activos}
+
+Maximizar $U_{\mathrm{MV}}=m-15\,v$ ($\gamma=30$) sobre el símplex es un problema cuadrático
+convexo. Se resuelve de forma exacta con el método de conjuntos activos (\fn{asm\_qp}): desde pesos
+iguales se resuelven las condiciones KKT con las restricciones activas, se avanza hasta que un peso
+llega a cero o hasta el óptimo del subproblema y se libera la restricción cuyo multiplicador lo
+indica. Termina en un número finito de pasos en el óptimo global, sin depender de las tolerancias
+de un optimizador genérico. El objetivo se reescala para equilibrarlo con las restricciones y se
+añade una regularización diagonal mínima, de modo que el método funciona también con covarianzas
+singulares; si $\hat\Sigma$ fuese nula, todo el capital iría al activo de mayor media.
+
+\subsection{\texorpdfstring{\texttt{getAlphaLog}}{getAlphaLog}: programación cuadrática secuencial}
+
+$U_{\mathrm{Log}}=\log(1+m)-15\,v/(1+m)^2$ no es cuadrática. Se maximiza con programación
+cuadrática secuencial (\fn{sqp\_simplex}) con gradiente y hessiano analíticos: cada iteración
+resuelve con \fn{asm\_qp} una aproximación cuadrática (con el hessiano regularizado si no es
+definido) y controla el paso con una búsqueda lineal de Armijo. Como las restricciones son
+lineales, todas las iteraciones son factibles. Se parte de la solución MV, que ya está muy cerca:
+con $m\approx\dec{0}{6}$\,\% diario, $1+m\approx1$ y $U_{\mathrm{Log}}\approx U_{\mathrm{MV}}$. En
+validación, los pesos de ambas carteras difieren como máximo en \dec{0}{9} puntos porcentuales.
+
+\subsection{\texorpdfstring{\texttt{utilidadU} y \texttt{getAlphaU}}{utilidadU y getAlphaU}: media-varianza con \texorpdfstring{$\gamma_U=35$}{gamma = 35}}
+
+El tercer inciso se puntúa con la rentabilidad acumulada realizada. Para elegir los pesos,
+\fn{utilidadU} usa media-varianza con una penalización algo mayor que en el primer inciso:
+\[
+  U(w)=m-\frac{\gamma_U}{2}\,v,\qquad \gamma_U=35.
+\]
+El objetivo premia el rendimiento previsto y penaliza la varianza; no impone un tope individual
+ni un presupuesto de riesgo adicional. La elección responde a un criterio de control de riesgo:
+\begin{itemize}
+  \item El error de la media prevista es grande frente a la propia media (RMSE cercano al 1\,\% diario
+  frente a medias previstas del \dec{0}{6}\,\%). Con poca aversión, el optimizador concentra el
+  capital en el activo con mayor $\hat\mu_i$ y la cartera hereda ese error: la máxima media invierte
+  el 100\,\% en un activo todos los días.
+  \item Una penalización mayor favorece la diversificación cuando el retorno previsto no compensa
+  el riesgo. En la Fig.~\ref{fig:rent}a, MV ($\gamma=30$) invierte casi todo en X3; RENT asigna un
+  9\,\% a X2. En validación, RENT invierte en un único activo el 62\,\% de los días (65\,\% en MV)
+  y reduce su peso medio en X4 (\dec{1}{7}\,\% frente a \dec{2}{1}\,\%).
+  \item RENT obtuvo un \dec{111}{34}\,\% acumulado, con volatilidad diaria del \dec{1}{06}\,\%
+  y caída máxima del \dec{4}{31}\,\%.
+\end{itemize}
+\textbf{Método.} \fn{getAlphaU} reutiliza la programación cuadrática por conjuntos activos del
+inciso MV, con $\gamma_U=35$ en lugar de 30. Si la covarianza prevista es nula, asigna todo al
+activo con mayor media prevista.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig4_criterio_rent.pdf}
+  \caption{Criterio del tercer inciso. (a)~Decisión de un día de validación en el plano de la media
+  y la desviación típica previstas: cada óptimo está donde una curva de utilidad constante toca la
+  frontera eficiente (negro); con $\gamma=30$ se concentra casi todo en X3 y con $\gamma_U=35$
+  se asigna un 9\,\% a X2. Puntos grises: carteras al azar; X4 queda fuera de escala. (b)~Rentabilidad
+  acumulada, volatilidad diaria y caída máxima (\%) en validación de criterios alternativos
+  calculados con las mismas predicciones; en rojo, el entregado.}
+  \label{fig:rent}
+\end{figure}
+
+% ===========================================================================
+\section{Resultados en validación}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig5_resultados.pdf}
+  \caption{Resultados en validación (sesiones 259--378) con las predicciones de \fn{getPred}.
+  (a)~Riqueza acumulada de cada cartera. (b)~Peso medio por activo.}
+  \label{fig:res}
+\end{figure}
+
+\begin{wraptable}{r}{0.535\linewidth}
+  \vspace{-12pt}
+  \centering\small
+  \caption{Carteras en validación (120 sesiones).}
+  \label{tab:carteras}
+  \input{claude-aux/figuras/tabla_carteras.tex}
+  \vspace{-8pt}
+\end{wraptable}
+Con los pesos decididos cada día antes de conocer el rendimiento, las tres carteras ganan más del
+111\,\% en validación, con caídas máximas inferiores al \dec{4}{4}\,\% (Tabla~\ref{tab:carteras},
+Fig.~\ref{fig:res}a). La referencia de pesos iguales pierde un 40\,\% porque mantiene un 20\,\% en
+X4, que cae un 91\,\% en el periodo; las carteras optimizadas apenas lo usan (1--2\,\% de media,
+Fig.~\ref{fig:res}b) por su elevada varianza prevista. MV y Log son casi idénticas (apartado 3.2),
+y RENT cede alrededor de medio punto de rentabilidad frente a MV a cambio de la menor volatilidad
+y caída máxima de las tres.
+
+\textbf{Síntesis.} Cada componente responde a un rasgo de los datos: R2 lleva al VAR(1); R3, al
+modelo de dos regímenes con duración; R1 y R4, a una covarianza completa con la varianza de X4
+suavizada. Como MV y Log optimizan su utilidad para los momentos previstos, su puntuación con los
+momentos verdaderos depende sobre todo de la calidad de estas predicciones.
+
+\end{document}
